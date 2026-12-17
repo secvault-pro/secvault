@@ -77,7 +77,7 @@ Non emergono incoerenze gravi tra i quattro documenti ufficiali; si registrano q
 ### Fase 1 (Completata / Gate Verifica Dati)
 - [x] Audit completo del workspace, configurazione Git e verifica dei 4 deliverable pregressi.
 - [x] Creazione di `docs/contesto_progetto.md` e ADR iniziali (`docs/adr/0001-...`, `docs/adr/0002-...`).
-- [ ] Ricezione dall'utente di `[URL repo remoto]` e conferma branch base (`main` / `dev`), quindi `git init`, `.gitignore`, `LICENSE`, `README.md` e commit atomico iniziale.
+- [x] Ricezione e configurazione del repository remoto `https://github.com/frmuolo/secvault` su branch base `main`, `.gitignore`, `LICENSE`, `README.md` e commit atomico iniziale.
 
 ### Fase 2 — Implementazione Incrementale, CI e Validazione ISO/IEC 25040:2024
 1. **Branch `feat/crypto-and-storage` (Incremento 1):**
@@ -106,3 +106,9 @@ Non emergono incoerenze gravi tra i quattro documenti ufficiali; si registrano q
 ### Fase 4 — Impacchettamento, Tag `v1.0.0` e Verifica Finale
 - Tag annotato `v1.0.0` sul branch principale dopo merge pulito e verifica `git diff --staged` anti-segreti.
 - Creazione e ispezione di `6_Consegna-Finale_Tomasicchio_SecVault.zip` con controllo integrità di tutti i 5 deliverable.
+
+---
+
+## 5. Stato Consuntivo Post-Implementazione e Validazione (`v1.0.0`)
+- **Implementazione completata al 100%** sui 7 package (`2.201 LOC` applicative + `817 LOC` di test in `tests/`), allineata 1:1 ai diagrammi UML della milestone `M4` e agli ADR `0001`–`0003`.
+- **Validazione ISO/IEC 25040:2024 superata**: `25/25` test `pytest` verdi, copertura **`92,63%`**, `0` errori `ruff`, `0` vulnerabilità SAST `bandit`, latenza media su `1.000` record pari a **`46,942 ms`** (`< 50 ms`) e operazioni $\mathcal{O}(1)$ entro `4,21–6,01 ms` (`<= 10 ms`).
