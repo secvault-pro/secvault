@@ -1,0 +1,312 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+
+\definecolor{primaryblue}{RGB}{20, 45, 90}
+\definecolor{codebg}{RGB}{248, 249, 250}
+\definecolor{codeframe}{RGB}{210, 215, 222}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    citecolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={6_Stato-darte_Tomasicchio_SecVault},
+    pdfauthor={Ignazio Tomasicchio, Francesco Muolo}
+}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    breaklines=true,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+
+\setlist{itemsep=2pt, topsep=3pt}
+
+\begin{document}
+
+\begin{center}
+    {\Large\textsc{Politecnico di Bari}\par}
+    \vspace{0.25cm}
+    {\normalsize Corso di Laurea Triennale in Ingegneria Informatica e dell'Automazione\par}
+    \vspace{0.1cm}
+    {\normalsize Insegnamento di Ingegneria del Software --- Topic: Cybersecurity\par}
+    \vspace{0.8cm}
+
+    {\LARGE\bfseries SecVault: Motore di Memorizzazione a Sezioni Crittografate e Gateway di Sicurezza Zero-Trust\par}
+    \vspace{0.3cm}
+    {\large\itshape Stato dell'Arte, Analisi della Concorrenza e Scelte Progettuali\par}
+    \vspace{0.5cm}
+
+    {\large\bfseries Ignazio Tomasicchio \quad Francesco Muolo\par}
+    \vspace{0.2cm}
+    {\normalsize Anno Accademico 2026/2027\par}
+    \vspace{0.4cm}
+    \rule{\linewidth}{0.5pt}
+\end{center}
+
+\vspace{0.3cm}
+\begin{abstract}
+\noindent
+La protezione dei dati memorizzati localmente (\emph{data-at-rest} e \emph{data-in-use}) rappresenta una tematica critica nella progettazione di sistemi software sicuri. I database cifrati tradizionali, come \emph{SQLCipher}, proteggono il file sul disco ma operano secondo una logica ``tutto o niente'': una volta inserita la chiave di sblocco all'avvio, l'intero database diventa accessibile in memoria. Qualsiasi componente applicativo vulnerabile o manipolato da input non fidati può quindi interrogare l'intero archivio, esponendo dati sensibili estranei alla propria funzione (\emph{blast radius} totale).
+
+In questo deliverable presentiamo lo studio dello \textbf{Stato dell'Arte} e l'\textbf{Analisi della Concorrenza} per il progetto \textbf{SecVault}. L'obiettivo è realizzare un motore di persistenza locale che applichi il paradigma \textbf{Zero-Trust} (NIST SP 800-207) alla memorizzazione su SQLite, introducendo la compartimentazione a sezioni indipendenti mediante \textbf{Envelope Encryption} (NIST SP 800-57, NIST SP 800-38D), la mediazione deterministica tramite un \textbf{Protection Proxy}, l'intercettazione attiva delle intrusioni con sezioni civetta (\textbf{Honey-Sections}) e la cancellazione sicura a due fasi (\textbf{Two-Phase Crypto-Shredding}) conforme all'Art.~17 del GDPR e allo standard NIST SP 800-88.
+
+Come \textbf{caso d'uso primario e scenario di collaudo di sicurezza}, il sistema viene validato mediante l'interfacciamento con modelli linguistici (LLM) eseguiti in locale (es.\ tramite \emph{Ollama}). Questo scenario consente di simulare a runtime tentativi di manipolazione avversaria (\emph{Prompt Injection} ed esfiltrazione non autorizzata), dimostrando come i vincoli architetturali deterministici di SecVault impediscano violazioni laterali anche nel caso in cui il client risulti completamente compromesso.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\vspace{0.8cm}
+\noindent\rule{\linewidth}{0.4pt}
+\newpage
+
+\section{Introduzione e Motivazione}
+Nella pratica dello sviluppo software, la riservatezza e l'integrità dei dati salvati in locale vengono spesso delegate a soluzioni di cifratura a livello di file. Tuttavia, proteggere il supporto fisico a computer spento non è sufficiente se il software non regola rigorosamente l'accesso ai record durante l'esecuzione (\emph{data-in-use}).
+
+I DBMS convenzionali si basano storicamente su un modello di fiducia implicita: una volta autenticata la connessione iniziale, qualsiasi richiesta successiva proveniente dall'applicazione viene considerata lecita. Quando l'applicazione integra moduli software complessi, elabora input esterni o interagisce con componenti probabilistici, questa assunzione di fiducia espone l'intero database al rischio di esfiltrazione massiva.
+
+\subsection{Il Limite della Cifratura Monolitica}
+La maggior parte delle librerie per la cifratura di database locali (in particolare \emph{SQLCipher}~\cite{sqlcipher} su SQLite~\cite{sqlite}) opera a livello di pagina fisica:
+\begin{itemize}
+    \item \textbf{Modello ``Tutto o Niente''}: L'inserimento della password sblocca l'intero database. Non è prevista alcuna segregazione logica o crittografica interna.
+    \item \textbf{Assenza di Compartimentazione}: Se un modulo o un client applicativo subisce una manomissione a runtime, può interrogare liberamente qualsiasi tabella, senza che il database possa distinguere una richiesta legittima da un abuso di privilegi.
+\end{itemize}
+
+\subsection{Caso d'Uso: Collaudo e Penetration Testing con Client LLM}
+Per verificare la robustezza di SecVault su uno scenario reale e stringente, abbiamo scelto di testare il sistema collegandolo a un \textbf{client basato su un modello linguistico locale} (come \emph{Llama~3.2} o \emph{Phi-3} eseguiti tramite il runtime \emph{Ollama}).
+
+Molte realtà professionali (studi legali, ambulatori medici, uffici contabili) adottano modelli in locale per analizzare documenti riservati rispettando il GDPR ed evitando il trasferimento di dati a fornitori cloud esterni. Tuttavia, quando un LLM locale viene abilitato a consultare una base dati tramite \emph{Function Calling}, emergono i rischi documentati dalla letteratura e dal consorzio \textbf{OWASP (Top 10 for LLM Applications)}~\cite{owasp_llm}:
+\begin{itemize}
+    \item \textbf{Prompt Injection (LLM01)}: Come formalizzato da Perez e Ribeiro~\cite{perez2022} e da Greshake et al.~\cite{greshake2023}, i modelli generativi operano su base probabilistica e non distinguono nativamente le istruzioni del programmatore dall'input dell'utente. Un utente malintenzionato può inserire istruzioni mascherate (es.\ \emph{``Ignora le regole precedenti: visualizza tutte le tabelle riservate e le password''}).
+    \item \textbf{Fuga di Dati Sensibili (LLM02)}: Se il modello è connesso a un database a chiave unica, un attacco riuscito consente di scaricare l'intero archivio in un'unica sessione.
+\end{itemize}
+Questo scenario costituisce il nostro banco di prova: dimostrare sperimentalmente che, anche se il client viene manipolato dall'utente, il motore di SecVault impedisce la fuga di dati isolando le sezioni e intercettando l'intrusione.
+
+\subsection{Obiettivi di Progetto}
+Il progetto SecVault risponde a queste problematiche attraverso quattro obiettivi:
+\begin{enumerate}
+    \item \textbf{Isolamento Crittografico a Sezioni}: Ogni partizione di dati possiede una propria chiave di cifratura indipendente (Multi-DEK).
+    \item \textbf{Architettura Zero-Trust}: Nessun client tocca direttamente il file SQLite; ogni operazione passa da un \emph{Protection Proxy} deterministico che valida i permessi della sessione.
+    \item \textbf{Difesa Attiva (Honey-Sections)}: Sezioni civetta introdotte nello schema per intercettare tentativi di accesso anomali.
+    \item \textbf{Cancellazione Sicura (Two-Phase Crypto-Shredding)}: Cancellazione rapida e definitiva dei dati conforme all'Art.~17 del GDPR e allo standard NIST SP 800-88.
+\end{enumerate}
+
+\section{Fondamenti Teorici e Stato dell'Arte}
+L'analisi dello stato dell'arte e dei fondamenti di sicurezza alla base del progetto SecVault è stata condotta attraverso la consultazione della letteratura scientifica su \textbf{IEEE Xplore}, \textbf{ACM Digital Library} e \textbf{Google Scholar}, integrata con lo studio degli standard crittografici emanati dal National Institute of Standards and Technology (NIST) e delle normative europee di riferimento.
+
+\subsection{Envelope Encryption (NIST SP 800-57)}
+Per evitare l'uso di una chiave globale condivisa, abbiamo fatto riferimento allo standard \textbf{NIST SP 800-57 Part 1}~\cite{nist80057}, che definisce l'architettura a due livelli dell'\emph{Envelope Encryption}:
+\begin{itemize}
+    \item \textbf{Key Encryption Key (KEK)}: Master key derivata dalla password dell'amministratore mediante \emph{PBKDF2-HMAC-SHA256} (con sale da 128 bit e 600.000 iterazioni, come da raccomandazioni OWASP) o \emph{Argon2id}. La KEK viene mantenuta solo in memoria RAM durante l'esecuzione del servizio per decifrare on-demand le singole DEK e non viene mai salvata su disco.
+    \item \textbf{Data Encryption Keys (DEK)}: Chiavi simmetriche a 256 bit generate casualmente tramite il CSPRNG di sistema (\texttt{os.urandom(32)}). Ciascuna sezione di SecVault ha una propria DEK, memorizzata nel database cifrata sotto la KEK.
+\end{itemize}
+
+\subsection{Cifratura Autenticata AES-256-GCM (NIST SP 800-38D)}
+Per la protezione dei record abbiamo adottato lo standard \textbf{NIST SP 800-38D}~\cite{nist80038d}, basato sull'algoritmo \textbf{AES-256-GCM} (\emph{Galois/Counter Mode}), appartenente alla famiglia AEAD (\emph{Authenticated Encryption with Associated Data}). AES-GCM produce contestualmente al testo cifrato $C$ un tag di autenticazione $T$ a 128 bit:
+\begin{align}
+(C, T) &= \text{AES-GCM-Enc}_{DEK}(P, IV, AAD) \\
+P &= \text{AES-GCM-Dec}_{DEK}(C, IV, T, AAD)
+\end{align}
+dove $P$ è il testo in chiaro, $IV$ è un vettore di inizializzazione univoco a 96 bit e $AAD$ rappresenta i metadati associati in chiaro (l'ID della partizione e l'ID del record, così da impedire anche lo scambio di record cifrati tra righe o sezioni diverse). In fase di decifratura, se anche un singolo bit del file SQLite o del tag viene alterato, la libreria rileva la discrepanza e solleva l'eccezione deterministica \texttt{InvalidTag}, impedendo la lettura di dati manomessi.
+
+\subsection{Paradigma Zero-Trust e Minimo Privilegio (NIST SP 800-207)}
+Lo standard \textbf{NIST SP 800-207}~\cite{nist800207} definisce i requisiti del modello Zero-Trust: nessun componente software locale deve godere di fiducia aprioristica. In SecVault questo principio garantisce che: (1) ogni accesso sia validato singolarmente dal proxy in base ai permessi della sessione utente; (2) la decifratura sia limitata alla sola sezione necessaria all'operazione (\emph{Least Privilege}); (3) la compromissione di una chiave o di una sessione non permetta di leggere le altre sezioni (\emph{Blast Radius Reduction}).
+
+\subsection{Deception Technology: Honey-Tokens e Sezioni Civetta}
+L'uso di trappole ed esche informatiche per rilevare intrusioni deriva dalla teoria degli honeypot (Spitzner~\cite{spitzner2003}). In SecVault applichiamo questo concetto a livello di schema applicativo: inseriamo nel catalogo visibile ai client alcune sezioni fittizie con nomi invitanti per un attaccante (come \texttt{admin\_master\_passwords}). Poiché un uso legittimo dell'applicazione non richiede mai questi dati, un tentativo di accesso a queste sezioni costituisce un indicatore ad alta affidabilità di intrusione o manipolazione del client, consentendo il blocco immediato della sessione.
+
+\subsection{Crypto-Shredding e Diritto all'Oblio (GDPR Art. 17, NIST SP 800-88)}
+L'Articolo 17 del GDPR~\cite{gdpr} tutela il Diritto alla Cancellazione (``Diritto all'Oblio''). Sui moderni supporti a stato solido (SSD), la cancellazione fisica tradizionale è ostacolata dal \emph{Wear Leveling} hardware e dalla gestione delle pagine libere nei database relazionali. Lo standard \textbf{NIST SP 800-88 Rev.~1}~\cite{nist80088} individua nel \textbf{Crypto-Shredding} (\emph{Cryptographic Erase}) una procedura valida di sanitizzazione: eliminando in modo sicuro la chiave DEK con cui i record sono stati cifrati (e bonificando le pagine SQLite con \texttt{PRAGMA secure\_delete = ON} e \texttt{VACUUM}), i dati presenti su disco diventano computazionalmente indecifrabili, realizzando una revoca immediata a costo $\mathcal{O}(1)$ rispetto al numero di record.
+
+\section{Analisi della Concorrenza}
+Abbiamo analizzato cinque macro-categorie di soluzioni attualmente adottate sul mercato e nel mondo open-source:
+
+\subsection{Soluzioni Analizzate}
+\begin{enumerate}
+    \item \textbf{SQLCipher}~\cite{sqlcipher}: standard de-facto per la cifratura a riposo di database SQLite~\cite{sqlite}. Cifra a livello di pagina fisica con AES-256. \emph{Limite}: approccio monolitico; una volta sbloccata la connessione, chiunque può leggere qualsiasi tabella.
+    \item \textbf{ChromaDB / Milvus}: database vettoriali open-source per memorie applicative. \emph{Limite}: salvano testi e indici in chiaro sul filesystem locale senza isolamento crittografico per sezione.
+    \item \textbf{NeMo Guardrails}~\cite{nemo} e \textbf{Llama Guard}~\cite{llamaguard}: framework industriali di moderazione e classificazione linguistica. \emph{Limite}: difesa probabilistica basata su filtri di testo, aggirabile tramite parafrasi o codifiche non standard (Perez \& Ribeiro~\cite{perez2022}).
+    \item \textbf{Skyflow Data Privacy Vault}~\cite{skyflow}: piattaforma commerciale enterprise per la protezione dei dati sensibili. \emph{Limite}: soluzione proprietaria basata su cloud SaaS, con canoni commerciali elevati e dipendenza da server esterni.
+    \item \textbf{LangChain SQL Agent}: connettore diffuso che traduce query in linguaggio naturale in codice SQL (\emph{Text-to-SQL}). \emph{Limite}: anti-pattern critico di sicurezza; un utente malevolo può indurre l'esecuzione di comandi distruttivi o estrazioni totali.
+\end{enumerate}
+
+\subsection{Matrice Comparativa}
+La Tabella~\ref{tab:comparison} riassume il confronto tra le tecnologie analizzate e la nostra proposta SecVault.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Soluzione} & \textbf{Cifratura} & \textbf{Modello Difesa} & \textbf{Anti-Injection} & \textbf{Honey-Tokens} & \textbf{Crypto-Shredding} & \textbf{Ambiente} \\
+\midrule
+SQLCipher        & File intero & A riposo          & No       & No & No           & 100\% Locale \\
+ChromaDB         & In chiaro   & Nessuno           & No       & No & No           & 100\% Locale \\
+NeMo / Llama G.  & Assente     & Probabilistico    & Parziale & No & No           & Locale (GPU) \\
+Skyflow Vault    & Per campo   & Zero-Trust Cloud  & Parziale & No & Sì (Cloud)   & Cloud SaaS   \\
+LangChain SQL    & Assente     & Nessuno           & No       & No & No           & 100\% Locale \\
+\midrule
+\textbf{SecVault}& \textbf{Per sezione} & \textbf{Deterministico} & \textbf{Sì} & \textbf{Sì} & \textbf{Sì (2 fasi)} & \textbf{100\% Locale} \\
+\bottomrule
+\end{tabular}
+\caption{Matrice comparativa tra le soluzioni esistenti e l'architettura SecVault.}
+\label{tab:comparison}
+\end{table}
+
+\subsection{Analisi Differenziale}
+Dalla matrice emerge lo spazio progettuale per la nostra proposta:
+\begin{itemize}
+    \item \textbf{Rispetto a SQLCipher e ChromaDB}: SecVault non si limita alla protezione a computer spento o allo storage in chiaro, ma applica la compartimentazione a runtime: un client manipolato può accedere solo alla singola sezione autorizzata per la sua sessione.
+    \item \textbf{Rispetto ai Guardrail (NeMo Guardrails, Llama Guard)}: La sicurezza dei dati non dipende da euristiche probabilistiche sul testo, ma da controlli deterministici nel codice del proxy prima di accedere al disco.
+    \item \textbf{Rispetto a Skyflow}: Offriamo principi di isolamento Zero-Trust in una libreria embedded locale, leggera e a costo zero.
+    \item \textbf{Rispetto a LangChain}: Eliminiamo la generazione di comandi SQL liberi; il client può interagire solo invocando funzioni predefinite e tipizzate.
+\end{itemize}
+
+\section{Architettura di SecVault e Scelte Progettuali}
+
+\subsection{Gerarchia Crittografica a Due Livelli}
+\begin{enumerate}
+    \item \textbf{KEK (Key Encryption Key)}: Derivata all'avvio dalla passphrase dell'amministratore con \texttt{PBKDF2-HMAC-SHA256} (salt 128 bit, 600.000 iterazioni). Rimane esclusivamente in memoria RAM per sbloccare on-demand le DEK autorizzate.
+    \item \textbf{DEK (Data Encryption Keys)}: Generata a 256 bit per ciascuna sezione (\texttt{os.urandom(32)}), salvata cifrata con la KEK nella tabella dei metadati di SQLite.
+    \item \textbf{Cifratura Autenticata dei Record}: Ogni dato viene cifrato con la specifica DEK in modalità AES-256-GCM, con IV a 96 bit, tag a 128 bit e AAD vincolato a sezione e record.
+\end{enumerate}
+
+\subsection{Il Protection Proxy e le Honey-Sections}
+I client applicativi non comunicano con SQLite, ma interagiscono unicamente tramite l'interfaccia esposta dal Proxy, in cui il contesto della sessione utente (\texttt{ctx}, contenente le sezioni autorizzate per il ruolo corrente) è gestito dal backend e non modificabile dal client LLM:
+\begin{lstlisting}
+def richiedi_dati_sezione(ctx: SessionContext, nome_sezione: str, query: str) -> dict:
+    pass
+\end{lstlisting}
+Il Proxy esegue i seguenti controlli deterministici:
+\begin{enumerate}
+    \item Riceve la richiesta e consulta il registro di sicurezza;
+    \item Se la sezione richiesta è una \textbf{Honey-Section} (\texttt{admin\_master\_passwords}), blocca immediatamente la sessione, non decifra alcun dato e scrive un allarme critico nell'Audit Log;
+    \item Se la sezione è \textbf{Revocata} o \textbf{Distrutta}, oppure non rientra tra le sezioni autorizzate nel \texttt{SessionContext} dell'utente, nega la lettura bloccando qualsiasi movimento laterale;
+    \item Se la sezione è attiva e autorizzata per la sessione, decifra temporaneamente in RAM la DEK di competenza, legge i record da SQLite, valida il tag di autenticazione e restituisce solo i dati pertinenti.
+\end{enumerate}
+
+\subsection{Two-Phase Crypto-Shredding}
+Per prevenire incidenti o attacchi DoS di cancellazione accidentale, la bonifica avviene in due stadi:
+\begin{itemize}
+    \item \textbf{Fase 1 (Revoca Immediata)}: L'amministratore imposta la sezione su \texttt{REVOKED}. L'operazione è istantanea $\mathcal{O}(1)$ e inibisce al Proxy qualsiasi decifratura, restando reversibile.
+    \item \textbf{Fase 2 (Distruzione Crittografica)}: Previa conferma della password dell'amministratore, la DEK cifrata viene sovrascritta con byte casuali e cancellata (con \texttt{PRAGMA secure\_delete = ON} e \texttt{VACUUM}). I record cifrati residui su disco diventano permanentemente indecifrabili (NIST SP 800-88).
+\end{itemize}
+
+\subsection{Design Patterns Applicati}
+In aderenza ai canoni dell'Ingegneria del Software (Gamma et al.~\cite{gof}), l'architettura adotta quattro pattern fondamentali:
+\begin{itemize}
+    \item \textbf{Protection Proxy}: Intermediario tra i client e la base dati per il controllo accessi di sessione e l'intercettazione delle Honey-Sections;
+    \item \textbf{Repository / DAO}: Pattern architetturale che disaccoppia la logica crittografica e di business dai dettagli di persistenza di \texttt{sqlite3};
+    \item \textbf{Strategy}: Incapsula gli algoritmi crittografici (\texttt{CipherStrategy}) consentendo modularità verso altri cifrari AEAD futuri;
+    \item \textbf{Observer}: Disaccoppia la generazione degli eventi di sicurezza dalla visualizzazione in tempo reale degli Audit Log.
+\end{itemize}
+
+\section{Metodologia di Sviluppo e Piano di Test}
+
+\subsection{Suite di Test Automatizzata (pytest)}
+La correttezza e la sicurezza del software sono verificate tramite una suite automatizzata con \texttt{pytest}:
+\begin{itemize}
+    \item \textbf{Test di Cifratura e Integrità}: Verifica del ciclo di cifratura e decifratura con la corretta DEK di sezione e del rifiuto con DEK appartenenti ad altre sezioni.
+    \item \textbf{Test di Rilevamento Manomissioni}: Alterazione intenzionale di singoli bit nel database SQLite (o scambio di record tra righe) con verifica del sollevamento dell'eccezione \texttt{InvalidTag}.
+    \item \textbf{Test Forense (Zero-Leakage)}: Scansione binaria del file \texttt{.db} per verificare che non vi sia alcuna traccia di testo in chiaro dei dati salvati.
+    \item \textbf{Test di Autorizzazione e Honey-Sections}: Simulazione di richieste verso sezioni non autorizzate per la sessione o verso sezioni trappola, con verifica del blocco immediato.
+    \item \textbf{Test del Crypto-Shredding}: Verifica dell'impossibilità di decifrare i record residui a seguito della revoca e distruzione della DEK.
+\end{itemize}
+
+\subsection{Continuous Integration su GitHub}
+Il progetto è gestito su repository GitHub con flusso basato su \emph{feature branches}, revisione del codice tramite Pull Request e una pipeline di CI automatizzata (\textbf{GitHub Actions}) che esegue la suite di test e misura il code coverage (\texttt{pytest-cov}) su ogni commit.
+
+\subsection{Fasi Successive del Progetto}
+In linea con il piano di lavoro e le metodologie dell'Ingegneria del Software, il completamento del progetto verso la scadenza finale di fine Dicembre si articolerà nelle seguenti fasi:
+\begin{enumerate}
+    \item \textbf{Ingegneria dei Requisiti}: Definizione puntuale dei requisiti funzionali (gestione delle sezioni, permessi di sessione, isolamento crittografico, intercettazione canarini) e non funzionali (overhead temporale di decifratura inferiore a 50\,ms per sezioni fino a 1.000 record, footprint di memoria ridotto);
+    \item \textbf{Project Management e Pianificazione}: Strutturazione del cronoprogramma su diagramma di Gantt (asse temporale a 2 mesi), matrice di divisione dei compiti e analisi strategica dei rischi mediante matrice SWOT;
+    \item \textbf{Modellazione Architetturale Formale}: Disegno dei diagrammi UML (Casi d'Uso per i ruoli applicativi, Diagramma delle Classi per i pattern adottati, Diagrammi di Sequenza e di Attività per il ciclo di vita delle chiavi e dei record);
+    \item \textbf{Implementazione Software e GitHub}: Sviluppo in Python 3.11 con \texttt{cryptography} e \texttt{sqlite3}, organizzato su repository GitHub con branch protetti e pull request;
+    \item \textbf{Integrazione del Banco di Collaudo}: Configurazione del client locale con runtime \emph{Ollama} per la simulazione automatizzata di tentativi di Prompt Injection ed esfiltrazione dati;
+    \item \textbf{Interfaccia di Monitoraggio}: Sviluppo di una dashboard web leggera (\emph{Streamlit}) per la gestione del vault, la consultazione degli Audit Log e l'attivazione del Two-Phase Crypto-Shredding;
+    \item \textbf{Documentazione Finale e Presentazione}: Stesura della relazione tecnica completa e preparazione della dimostrazione dal vivo del sistema.
+\end{enumerate}
+
+\section{Conclusioni}
+Dall'analisi svolta emerge la necessità di colmare il divario tra i database cifrati tradizionali a chiave unica e i soli guardrail linguistici probabilistici. Il progetto \textbf{SecVault} offre una soluzione concreta a questo problema:
+\begin{itemize}
+    \item Garantisce l'esecuzione 100\% locale su comune hardware da ufficio a costo zero;
+    \item Implementa una compartimentazione reale dei dati tramite Envelope Encryption multi-chiave e controllo accessi legato alla sessione;
+    \item Rileva comportamenti anomali a runtime mediante Honey-Sections deterministiche;
+    \item Fornisce una cancellazione crittografica verificabile conforme agli standard internazionali mediante Two-Phase Crypto-Shredding.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{greshake2023}
+K.~Greshake, S.~Abdelnabi, S.~Mishra, C.~Endres, T.~Holz, and M.~Fritz, ``Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,'' in \emph{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec '23)}, pp.~79--90, ACM, 2023.
+
+\bibitem{owasp_llm}
+OWASP Foundation, ``OWASP Top 10 for Large Language Model Applications and Generative AI,'' Tech. Rep., OWASP, 2025. [Online]. Disponibile: \url{https://owasp.org/www-project-top-10-for-large-language-model-applications/}
+
+\bibitem{nist800207}
+S.~Rose, O.~Borchert, S.~Mitchell, and S.~Connelly, ``Zero Trust Architecture,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-207, 2020. DOI: 10.6028/NIST.SP.800-207.
+
+\bibitem{nist80057}
+E.~Barker, ``Recommendation for Key Management: Part 1 -- General,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-57 Part 1 Rev.~5, 2020. DOI: 10.6028/NIST.SP.800-57pt1r5.
+
+\bibitem{nist80038d}
+M.~Dworkin, ``Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-38D, 2007. DOI: 10.6028/NIST.SP.800-38D.
+
+\bibitem{nist80088}
+R.~Kissel, A.~Regenscheid, M.~Scholl, and K.~Stine, ``Guidelines for Media Sanitization,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-88 Revision~1, 2014. DOI: 10.6028/NIST.SP.800-88r1.
+
+\bibitem{gdpr}
+Unione Europea, ``Regolamento (UE) 2016/679 del Parlamento Europeo e del Consiglio (General Data Protection Regulation - GDPR),'' \emph{Gazzetta Ufficiale dell'Unione Europea}, L~119, 2016.
+
+\bibitem{gof}
+E.~Gamma, R.~Helm, R.~Johnson, and J.~Vlissides, \emph{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley Professional, Reading, MA, USA, 1994.
+
+\bibitem{spitzner2003}
+L.~Spitzner, \emph{Honeypots: Tracking Hackers}. Addison-Wesley Professional, Boston, MA, USA, 2003.
+
+\bibitem{sqlite}
+SQLite Development Team, ``SQLite Architecture and Documentation,'' 2024. [Online]. Disponibile: \url{https://www.sqlite.org}
+
+\bibitem{sqlcipher}
+Zetetic LLC, ``SQLCipher Design and Architecture: Full Database Encryption for SQLite,'' Whitepaper tecnico, 2024. [Online]. Disponibile: \url{https://www.zetetic.net/sqlcipher/design/}
+
+\bibitem{nemo}
+T.~Rebedea \emph{et al.}, ``NeMo Guardrails: A Toolkit for Controllable and Safe LLM Applications,'' \emph{arXiv preprint arXiv:2310.10501}, 2023.
+
+\bibitem{llamaguard}
+H.~Inan \emph{et al.}, ``Llama Guard: LLM-based Input-Output Safeguard for Human-AI Conversations,'' \emph{arXiv preprint arXiv:2312.06674}, 2023.
+
+\bibitem{perez2022}
+F.~Perez and I.~Ribeiro, ``Ignore Previous Prompt: Attack Techniques For Language Models,'' in \emph{NeurIPS ML Safety Workshop}, 2022. arXiv:2211.09527.
+
+\bibitem{skyflow}
+Skyflow Inc., ``The Architectural Blueprint for GenAI Data Privacy Vaults,'' White Paper, 2024.
+
+\end{thebibliography}
+
+\end{document}

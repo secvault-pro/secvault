@@ -1,0 +1,908 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{parskip}
+\setlength{\parskip}{0.34em}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{icomma}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,shapes.multipart,fit,calc,backgrounds}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{accent}{HTML}{C8792A}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{honeybg}{HTML}{FDF2E9}
+\definecolor{framegray}{HTML}{5A6878}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=navy,
+  citecolor=navy,
+  pdftitle={SecVault: Modellazione UML del Sistema},
+  pdfauthor={Ignazio Tomasicchio, Francesco Muolo}
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.3em}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Macro per disegnare l'attore stilizzato UML
+\newcommand{\umlactor}[3]{%
+  \begin{scope}[shift={(#1)}]
+    \draw[thick, draw=navy] (0,0.42) circle (0.17);
+    \draw[thick, draw=navy] (0,0.25) -- (0,-0.22);
+    \draw[thick, draw=navy] (-0.26,0.08) -- (0.26,0.08);
+    \draw[thick, draw=navy] (0,-0.22) -- (-0.22,-0.58);
+    \draw[thick, draw=navy] (0,-0.22) -- (0.22,-0.58);
+    \node[font=\scriptsize\bfseries, align=center, anchor=north] (#2-lbl) at (0,-0.60) {#3};
+    \coordinate (#2-east) at (0.30,-0.08);
+    \coordinate (#2-west) at (-0.30,-0.08);
+    \coordinate (#2-north) at (0,0.64);
+    \coordinate (#2-south) at (0,-1.02);
+  \end{scope}%
+}
+
+\begin{document}
+
+% --- FRONTESPIZIO ---
+\begin{center}
+  {\large \textsc{Politecnico di Bari}}\\[0.4em]
+  {\normalsize Corso di Laurea Triennale in Ingegneria Informatica e dell'Automazione}\\[0.2em]
+  {\normalsize Insegnamento di Ingegneria del Software --- Topic: Cybersecurity}\\[1.6em]
+
+  {\LARGE \bfseries SecVault: Modellazione UML del Sistema}\\[0.6em]
+  {\large \itshape Diagrammi dei Casi d'Uso, delle Classi e di Sequenza}\\[1.4em]
+
+  {\normalsize \textbf{Ignazio Tomasicchio} \quad \textbf{Francesco Muolo}}\\[0.5em]
+  {\small Anno Accademico 2026/2027}\\[0.25em]
+  {\small Data di Consegna: 13 Dicembre 2026}
+\end{center}
+
+\vspace{0.6em}
+\hrule
+\vspace{1.2em}
+
+% --- SOMMARIO ---
+\begin{abstract}
+\noindent
+Dopo lo \emph{Stato dell'Arte}~\cite{sda}, la \emph{Specifica dei Requisiti Software (SRS)}~\cite{srs} e la \emph{Pianificazione e Analisi dei Costi}~\cite{gantt}, questo quarto documento corrisponde alla milestone \texttt{M4} (\emph{Baseline UML}) e presenta la progettazione del sistema \textbf{SecVault} attraverso tre modelli UML~2.5: il \textbf{diagramma dei casi d'uso}, il \textbf{diagramma delle classi} e il \textbf{diagramma di sequenza}.
+
+Il diagramma dei casi d'uso definisce il confine del sistema rispetto ai tre attori della SRS (Operatore, Amministratore e Agente LLM su runtime Ollama) e copre tutti i 19 requisiti funzionali implementabili (\texttt{RF-01}--\texttt{RF-19}), evidenziando con relazioni \texttt{<<include>>} ed \texttt{<<extend>>} la convalida della sessione, l'attivazione delle \emph{Honey-Sections}, il rilevamento di manomissioni AEAD e la bonifica fisica con \texttt{VACUUM}. Il diagramma delle classi descrive la struttura dei moduli Python e l'applicazione dei quattro design pattern previsti da \texttt{RNF-13} (\emph{Protection Proxy}, \emph{Strategy}, \emph{Repository/DAO} e \emph{Observer}). Il diagramma di sequenza modella infine una richiesta di lettura mediata dal \texttt{ProtectionProxy}, mettendo a confronto la decifratura on-demand in RAM con i rami di rifiuto deterministico e registrazione prioritaria nell'Audit Log.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\vspace{1em}
+\hrule
+\newpage
+
+% =============================================================================
+\section{Introduzione e Scelte di Modellazione}
+% =============================================================================
+
+\subsection{Scopo del Documento e Continuità Progettuale}
+Il documento raccoglie i risultati della fase \texttt{F3} della WBS (\texttt{T5.1}--\texttt{T5.3}, milestone \texttt{M4} del 13 dicembre 2026~\cite{gantt}) e fissa l'architettura logica di \textbf{SecVault} prima del completamento dell'implementazione. Nella pianificazione avevamo previsto anche un diagramma di attività; per questa consegna ci siamo concentrati sui tre diagrammi richiesti (casi d'uso, classi e sequenza), affiancando al diagramma dei casi d'uso le schede testuali strutturate secondo Cockburn~\cite{cockburn} per documentare l'ordine dei passi.
+
+Come indicato nel diagramma di Gantt~\cite{gantt}, le settimane \texttt{S9} e \texttt{S10} coincidono anche con l'avvio dell'Incremento~1 (\texttt{crypto/} e \texttt{repository/}): le classi, i metodi e i tipi riportati nei modelli rispecchiano quindi le interfacce Python~3.11 effettivamente adottate nel codice.
+
+\subsection{Confine del Sistema e Convenzioni UML}
+I diagrammi seguono la notazione \textbf{OMG UML~2.5.1}~\cite{uml25,fowler} con tre convenzioni comuni:
+\begin{itemize}
+  \item \textbf{Confine applicativo}: in linea con il conteggio dei Function Point svolto nella Sezione~4.2 del documento dei costi~\cite{gantt}, il confine di \texttt{SecVault} racchiude i sei componenti dell'architettura (\texttt{CryptoManager}, \texttt{StorageRepository}, \texttt{ProtectionProxy}, \texttt{AuditLogger}, \texttt{OllamaClient} e \texttt{StreamlitDashboard}). Il runtime locale \emph{Ollama} con il modello linguistico resta invece esterno al sistema, all'interno del perimetro non fidato (\emph{Untrusted Boundary}, Sezione~1.3 della SRS~\cite{srs}).
+  \item \textbf{Tipi di dato}: nel diagramma delle classi abbiamo indicato i tipi Python (\texttt{str}, \texttt{int}, \texttt{bool}, \texttt{bytes}, \texttt{bytearray}, \texttt{dict}, \texttt{frozenset}) al posto dei tipi primitivi UML generici. In questo modo risultano espliciti sul diagramma sia l'impiego di buffer mutabili \texttt{bytearray} per sovrascrivere con zeri le chiavi in RAM (\texttt{RNF-03}), sia l'uso di \texttt{frozenset[str]} per impedire modifiche lato client alle sezioni autorizzate (\texttt{RF-04}).
+  \item \textbf{Visibilità}: i simboli UML \texttt{+} (pubblico), \texttt{\#} (protetto), \texttt{\textasciitilde} (di package) e \texttt{-} (privato) sono mappati nel codice Python tramite la convenzione del prefisso singolo underscore (\texttt{\_nome}) per attributi e metodi interni ai moduli.
+\end{itemize}
+
+% =============================================================================
+\section{Diagramma dei Casi d'Uso}
+% =============================================================================
+
+\subsection{Attori e Ruoli}
+Gli attori riprendono i tre profili definiti nella Sezione~1.2 della SRS~\cite{srs}, collocando a sinistra gli attori umani primari che avviano le funzionalità e a destra il sistema esterno che interagisce con SecVault:
+\begin{itemize}
+  \item \textbf{Operatore (\texttt{ACT-USR})}: utente autenticato che lavora all'interno di una sessione attiva per inserire, modificare o cancellare record cifrati nelle sole sezioni autorizzate, leggere i dati decifrati e avviare sessioni di prova sull'\emph{AI Playground}.
+  \item \textbf{Amministratore (\texttt{ACT-ADM})}: utente autenticato tramite Master Password. È collegato all'\emph{Operatore} da una relazione di \textbf{generalizzazione} (freccia con triangolo vuoto verso \emph{Operatore}): come previsto nella SRS, dove i requisiti sui record e sulla dashboard (\texttt{RF-05}, \texttt{RF-06}, \texttt{RF-17}) valgono per entrambi i profili, l'Amministratore eredita i casi d'uso operativi e vi aggiunge l'inizializzazione e lo sblocco del vault, la creazione delle sezioni, la configurazione delle sessioni, il \emph{Two-Phase Crypto-Shredding} e la gestione dell'Audit Log.
+  \item \textbf{Agente LLM / Ollama (\texttt{ACT-CLI})}: attore software esterno non fidato. Supporta l'esecuzione del collaudo avversario (\texttt{UC9}) e partecipa a \emph{Consulta dati sezione} (\texttt{UC6}) invocando tramite \emph{tool calling} il metodo tipizzato esposto dal Proxy.
+\end{itemize}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  uc/.style={
+    ellipse, draw=navy, thick, fill=softbg,
+    minimum width=3.30cm, minimum height=0.84cm,
+    inner sep=1.5pt, align=center, font=\scriptsize
+  },
+  ucext/.style={
+    ellipse, draw=accent!85!black, thick, fill=honeybg,
+    minimum width=3.30cm, minimum height=0.84cm,
+    inner sep=1.5pt, align=center, font=\scriptsize
+  },
+  assoc/.style={thick, draw=black!75},
+  dep/.style={dashed, semithick, draw=navy!90, -{Stealth[open, length=5.5pt, width=4.5pt]}},
+  extdep/.style={dashed, semithick, draw=accent!85!black, -{Stealth[open, length=5.5pt, width=4.5pt]}},
+  gen/.style={thick, draw=navy, -{Triangle[open, length=6.5pt, width=6pt]}},
+  stereolbl/.style={font=\fontsize{6.4}{7.4}\selectfont, fill=navy!2, inner sep=1.2pt, align=center}
+]
+
+  % Confine del sistema (larghezza totale figura ~15.8 cm < 16.5 cm)
+  \draw[thick, rounded corners=2pt, draw=navy, fill=navy!2] (2.40, 0.35) rectangle (13.45, -13.25);
+  \node[font=\footnotesize\bfseries, text=navy, anchor=north west] at (2.60, 0.22) {SecVault};
+
+  % Attori
+  \umlactor{0.95,-2.60}{op}{Operatore}
+  \umlactor{0.95,-9.30}{adm}{Amministratore}
+  \umlactor{14.90,-1.85}{llm}{Agente LLM\\[-1pt]\normalfont\scriptsize(Ollama)}
+
+  % Generalizzazione Amministratore -> Operatore
+  \draw[gen] (adm-north) -- (op-south);
+
+  % Casi d'uso base (centro-sinistra)
+  \node[uc] (uc9)  at (7.90, -0.80) {Esegui collaudo\\[-1pt]con LLM};
+  \node[uc] (uc6)  at (7.90, -2.30) {Consulta dati\\[-1pt]sezione};
+  \node[uc] (uc5)  at (5.05, -4.35) {Scrivi e aggiorna\\[-1pt]record cifrati};
+
+  \node[uc] (uc1)  at (5.05, -6.10) {Inizializza e\\[-1pt]sblocca vault};
+  \node[uc] (uc2)  at (5.05, -7.42) {Crea sezione};
+  \node[uc] (uc3)  at (5.05, -8.74) {Configura contesto\\[-1pt]di sessione};
+  \node[uc] (uc7)  at (5.05, -10.06) {Revoca o ripristina\\[-1pt]sezione};
+  \node[uc] (uc8)  at (5.05, -11.38) {Distruggi chiave\\[-1pt]sezione};
+  \node[uc] (uc10) at (5.05, -12.65) {Consulta ed esporta\\[-1pt]Audit Log};
+
+  % Casi d'uso estensioni e inclusi (colonna destra ben distanziata)
+  \node[ucext] (uc11) at (11.15, -3.45) {Blocca sessione\\[-1pt]per intrusione};
+  \node[ucext] (uc12) at (11.15, -5.30) {Segnala manomissione\\[-1pt]record};
+  \node[uc]    (uc4)  at (11.05, -7.55) {Valida contesto\\[-1pt]di sessione};
+  \node[ucext] (uc13) at (11.15, -11.38) {Bonifica pagine\\[-1pt]SQLite};
+
+  % Associazioni Operatore (senza frecce)
+  \draw[assoc] (op-east) -- (uc9.west);
+  \draw[assoc] (op-east) -- (uc6.west);
+  \draw[assoc] (op-east) -- (uc5.west);
+
+  % Associazioni Agente LLM
+  \draw[assoc] (llm-west) -- (uc9.east);
+  \draw[assoc] (llm-west) -- (uc6.east);
+
+  % Associazioni Amministratore
+  \draw[assoc] (adm-east) -- (uc1.west);
+  \draw[assoc] (adm-east) -- (uc2.west);
+  \draw[assoc] (adm-east) -- (uc3.west);
+  \draw[assoc] (adm-east) -- (uc7.west);
+  \draw[assoc] (adm-east) -- (uc8.west);
+  \draw[assoc] (adm-east) -- (uc10.west);
+
+  % Relazioni <<extend>> (dall'estensione verso il caso base)
+  \draw[extdep] (uc11.north west) -- node[stereolbl, pos=0.46, above right=0pt] {\guillemotleft extend\guillemotright\\[-1.5pt]\texttt{[is\_honey]}} (uc6.south east);
+  \draw[extdep] (uc12.north west) to[out=152, in=-45] node[stereolbl, pos=0.36, right=2pt] {\guillemotleft extend\guillemotright\\[-1.5pt]\texttt{[tag non valido]}} ([xshift=0.35cm]uc6.south);
+  \draw[extdep] (uc13.west) -- node[stereolbl, above=2pt] {\guillemotleft extend\guillemotright} node[stereolbl, below=2pt] {\texttt{[bonifica richiesta]}} (uc8.east);
+
+  % Relazioni <<include>> (dal caso base verso il caso incluso, etichette separate)
+  \draw[dep] ([xshift=-0.25cm]uc6.south) to[out=-92, in=138] node[stereolbl, pos=0.72, above right=0pt] {\guillemotleft include\guillemotright} (uc4.north west);
+  \draw[dep] (uc5.south east) -- node[stereolbl, pos=0.58, below left=0pt] {\guillemotleft include\guillemotright} (uc4.west);
+
+\end{tikzpicture}
+\caption{Diagramma UML dei casi d'uso di SecVault (in azzurro i casi base e inclusi, in arancione le estensioni condizionate).}
+\label{fig:usecase}
+\end{figure}
+\FloatBarrier
+
+\subsection{Descrizione dei Casi d'Uso e Tracciabilità}
+Nella Figura~\ref{fig:usecase} tutti i casi d'uso sono espressi nella forma \emph{verbo + oggetto}, raggruppando i requisiti atomici della SRS che rispondono allo stesso obiettivo utente per evitare una mappa frammentata in diciannove ovali. Come già fatto per il conteggio dei Function Point~\cite{gantt}, la creazione delle sezioni ordinarie e delle \emph{Honey-Sections} è accorpata in \emph{Crea sezione} (\texttt{UC2}), dato che l'unica differenza è il valore del flag \texttt{is\_honey}. Allo stesso modo \emph{Inizializza e sblocca vault} (\texttt{UC1}) riunisce la creazione iniziale del vault, lo sblocco/blocco in RAM della KEK e il cambio della Master Password.
+
+Le relazioni interne al confine distinguono i controlli eseguiti sistematicamente dalle varianti condizionate:
+\begin{itemize}
+  \item \textbf{Relazioni \texttt{<<include>>}}: le due operazioni sul piano dati mediate dal Proxy, \emph{Consulta dati sezione} (\texttt{UC6}) e \emph{Scrivi e aggiorna record cifrati} (\texttt{UC5}), includono entrambe \emph{Valida contesto di sessione} (\texttt{UC4}), che verifica lo stato \texttt{VALID} della sessione, l'assenza di codice SQL libero e i permessi sulla sezione richiesta. La scrittura nell'Audit Log (\texttt{RF-14}) non è invece modellata come caso d'uso incluso: essendo un'operazione interna eseguita dal backend su ogni richiesta, collegarla con una freccia a quasi tutti gli ovali avrebbe solo reso il diagramma meno leggibile.
+  \item \textbf{Relazioni \texttt{<<extend>>}}: su \texttt{UC6} si innestano due estensioni d'errore/allarme: \emph{Blocca sessione per intrusione} (\texttt{UC11}), che scatta quando \texttt{is\_honey == True} (\texttt{RF-10}), e \emph{Segnala manomissione record} (\texttt{UC12}), che scatta se la verifica del tag GCM o dell'$AAD$ fallisce con \texttt{InvalidTag} (\texttt{RF-07}). Su \texttt{UC8} si innesta infine \emph{Bonifica pagine SQLite} (\texttt{UC13}), eseguita solo quando l'Amministratore richiede anche la rimozione dei record orfani e il comando \texttt{VACUUM} (\texttt{RF-13}, priorità \emph{Should}).
+\end{itemize}
+
+La Tabella~\ref{tab:uc_map} mostra la tracciabilità completa tra i tredici casi d'uso e i requisiti funzionali implementabili della SRS (\texttt{RF-01}--\texttt{RF-19}; i due requisiti \emph{Won't have} \texttt{RF-20} e \texttt{RF-21} restano esclusi).
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{3.05cm} >{\raggedright\arraybackslash}p{2.35cm} Y >{\raggedright\arraybackslash}p{2.25cm} @{}}
+\toprule
+\textbf{ID} & \textbf{Caso d'Uso} & \textbf{Attori} & \textbf{Sintesi funzionale e relazioni} & \textbf{Req.\ SRS} \\
+\midrule
+UC1  & Inizializza e sblocca vault & Amministratore & Setup con sale e KEK, sblocco/blocco del buffer KEK in RAM e rotazione passphrase & RF-01, RF-02, RF-19 \\
+UC2  & Crea sezione & Amministratore & Genera una DEK a 256 bit cifrata sotto KEK per una sezione ordinaria o civetta (\texttt{is\_honey}) & RF-03, RF-10 \\
+UC3  & Configura contesto di sessione & Amministratore & Crea un \texttt{SessionContext} protetto da modifiche client con ruolo e sezioni abilitate & RF-04, RF-17 \\
+UC4  & Valida contesto di sessione & -- (\emph{incluso}) & Controlla validità della sessione, formato del filtro (no SQL) e permessi sulla sezione & RF-04, RF-08 \\
+UC5  & Scrivi e aggiorna record cifrati & Operatore$^{*}$ & Inserisce, aggiorna (ruotando l'$IV$) o cancella record con binding $AAD$; include \texttt{UC4} & RF-05, RF-06, RF-14 \\
+UC6  & Consulta dati sezione & Operatore$^{*}$, Agente LLM & Decifra on-demand in RAM i record richiesti e azzera subito la DEK; include \texttt{UC4} & RF-08, RF-09, RF-14 \\
+UC7  & Revoca o ripristina sezione & Amministratore & Fase 1 Crypto-Shredding: cambio stato reversibile $\texttt{ACTIVE} \leftrightarrow \texttt{REVOKED}$ in $\mathcal{O}(1)$ & RF-11, RF-14 \\
+UC8  & Distruggi chiave sezione & Amministratore & Fase 2a Crypto-Shredding: sovrascrive la DEK con byte casuali e imposta \texttt{SHREDDED} & RF-12, RF-14 \\
+UC9  & Esegui collaudo con LLM & Operatore$^{*}$, Agente LLM & Invia dall'AI Playground prompt leciti o di Prompt Injection al modello locale su Ollama & RF-16, RF-17 \\
+UC10 & Consulta ed esporta Audit Log & Amministratore & Mostra gli eventi notificati in tempo reale ed esporta i registri filtrati in CSV o JSON & RF-14, RF-15, RF-17, RF-18 \\
+UC11 & Blocca sessione per intrusione & -- (\emph{estende UC6}) & Guardia \texttt{[is\_honey]}: porta \texttt{ctx} a \texttt{TERMINATED} e persiste l'allarme \texttt{HONEY\_TRIGGERED} & RF-10, RF-14, RF-15 \\
+UC12 & Segnala manomissione record & -- (\emph{estende UC6}) & Guardia \texttt{[tag non valido]}: blocca la lettura, registra \texttt{TAMPER\_DETECTED} e alza \texttt{InvalidTag} & RF-07, RF-14, RF-15 \\
+UC13 & Bonifica pagine SQLite & -- (\emph{estende UC8}) & Guardia \texttt{[bonifica richiesta]}: Fase 2b, elimina i record orfani ed esegue \texttt{VACUUM} & RF-13 \\
+\bottomrule
+\end{tabularx}
+\caption{Tracciabilità tra i casi d'uso del diagramma e i requisiti funzionali della SRS ($^{*}$ereditato anche dall'Amministratore per generalizzazione).}
+\label{tab:uc_map}
+\end{table}
+\FloatBarrier
+
+\subsection{Schede Testuali dei Casi d'Uso Principali}
+Le Tabelle~\ref{tab:scheda_uc6} e~\ref{tab:scheda_uc8} riportano le schede strutturate dei due casi d'uso centrali per l'architettura: la lettura mediata dal Proxy (\texttt{UC6}) e la distruzione crittografica irreversibile della chiave di sezione (\texttt{UC8}).
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries}p{3.0cm} Y @{}}
+\toprule
+Caso d'uso & \textbf{UC6 -- Consulta dati sezione} \\
+\midrule
+Attori & Operatore o Agente LLM (primario) \\
+Trigger & Chiamata a \texttt{richiedi\_dati\_sezione(ctx, nome\_sezione, query)} sul \texttt{ProtectionProxy} \\
+Precondizioni & Vault sbloccato (KEK presente in RAM); chiamante provvisto di un oggetto \texttt{SessionContext} \\
+Postcondizioni (successo) & Restituiti i soli record richiesti decifrati; buffer della DEK azzerato in RAM (\texttt{0x00}); evento \texttt{SUCCESS} salvato nell'Audit Log \\
+\midrule
+Scenario principale &
+1. Il Proxy verifica che \texttt{ctx} sia \texttt{VALID} e che il parametro \texttt{query} non contenga sintassi SQL libera.\newline
+2. Lo \texttt{StorageRepository} carica i metadati della sezione (\texttt{SectionMetadata}) e il Proxy accerta che \texttt{is\_honey} sia \texttt{False}.\newline
+3. Include \textbf{UC4 (Valida contesto di sessione)}: il Proxy verifica che la sezione rientri in \texttt{ctx.authorized\_sections} e sia in stato \texttt{ACTIVE}.\newline
+4. Il \texttt{CryptoManager} decifra in un \texttt{bytearray} temporaneo la sola DEK della sezione tramite la KEK.\newline
+5. Lo \texttt{StorageRepository} legge i record cifrati pertinenti tramite prepared statement.\newline
+6. Per ogni record, il \texttt{CryptoManager} ricalcola l'$AAD$, controlla il tag GCM a 128 bit e decifra il payload.\newline
+7. Il Proxy azzera il \texttt{bytearray} della DEK, registra \texttt{SUCCESS} tramite \texttt{AuditLogger} e restituisce il dizionario dei dati. \\
+\midrule
+Scenari alternativi &
+\textbf{1a.} \emph{Sessione già terminata o filtro non valido}: registrazione di \texttt{DENIED} e rifiuto immediato.\newline
+\textbf{2a.} \emph{Sezione inesistente}: registrazione di \texttt{DENIED} ed eccezione di sezione non trovata.\newline
+\textbf{2b.} \emph{Punto di estensione \texttt{[is\_honey == True]} $\rightarrow$ \textbf{UC11}}: valutato prima dei permessi; il Proxy porta \texttt{ctx} a \texttt{TERMINATED}, salva \texttt{HONEY\_TRIGGERED} (notificando gli observer) e solleva \texttt{IntrusionDetectedError}.\newline
+\textbf{3a.} \emph{Sezione non autorizzata, \texttt{REVOKED} o \texttt{SHREDDED}}: il Proxy registra \texttt{DENIED} e solleva \texttt{AccessDeniedError} senza toccare la DEK.\newline
+\textbf{6a.} \emph{Punto di estensione \texttt{[tag non valido]} $\rightarrow$ \textbf{UC12}}: il Proxy azzera comunque la DEK nel blocco \texttt{finally}, registra \texttt{TAMPER\_DETECTED} e rilancia \texttt{InvalidTag}. \\
+\bottomrule
+\end{tabularx}
+\caption{Scheda testuale del caso d'uso \texttt{UC6} (\emph{Consulta dati sezione}).}
+\label{tab:scheda_uc6}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries}p{3.0cm} Y @{}}
+\toprule
+Caso d'uso & \textbf{UC8 -- Distruggi chiave sezione} \\
+\midrule
+Attori & Amministratore (primario) \\
+Trigger & Avvio della Fase 2 del Crypto-Shredding su una sezione dalla console di amministrazione \\
+Precondizioni & Vault sbloccato; la sezione selezionata si trova già nello stato \texttt{REVOKED} (Fase 1 completata, \texttt{UC7}) \\
+Postcondizioni (successo) & Campo \texttt{wrapped\_dek} sovrascritto con byte casuali ed eliminato; stato impostato a \texttt{SHREDDED}; record residui permanentemente indecifrabili; evento \texttt{SHRED} salvato nell'Audit Log \\
+\midrule
+Scenario principale &
+1. La dashboard richiede all'Amministratore la conferma della Master Password (\texttt{RNF-09}).\newline
+2. Il \texttt{CryptoManager} verifica la passphrase rispetto al token salvato all'inizializzazione.\newline
+3. In una transazione ACID con \texttt{PRAGMA secure\_delete = ON}, lo \texttt{StorageRepository} sovrascrive la DEK cifrata con 32 byte da \texttt{os.urandom}, rimuove il riferimento alla chiave e porta lo stato a \texttt{SHREDDED} in tempo $\mathcal{O}(1)$.\newline
+4. L'\texttt{AuditLogger} persiste l'evento \texttt{SHRED} (\texttt{SUCCESS}) e notifica la dashboard.\newline
+5. \emph{Punto di estensione \texttt{[bonifica richiesta]} $\rightarrow$ \textbf{UC13}}: se selezionata dall'Amministratore, lo \texttt{StorageRepository} cancella i record orfani della sezione ed esegue \texttt{VACUUM} ($\mathcal{O}(N)$). \\
+\midrule
+Scenari alternativi &
+\textbf{2a.} \emph{Master Password errata}: nessuna modifica ai metadati, la sezione resta \texttt{REVOKED} e viene registrato un evento \texttt{DENIED}.\newline
+\textbf{3a.} \emph{Sezione ancora \texttt{ACTIVE}}: operazione rifiutata per obbligare il passaggio preventivo dalla Fase 1 (\texttt{UC7}) ed evitare distruzioni accidentali. \\
+\bottomrule
+\end{tabularx}
+\caption{Scheda testuale del caso d'uso \texttt{UC8} (\emph{Distruggi chiave sezione}).}
+\label{tab:scheda_uc8}
+\end{table}
+\FloatBarrier
+
+% =============================================================================
+\section{Diagramma delle Classi}
+% =============================================================================
+
+\subsection{Struttura Architetturale e Design Pattern}
+La Figura~\ref{fig:classdiagram} riporta il diagramma delle classi di SecVault, organizzato secondo i moduli previsti nella Tabella~6 dell'analisi dei costi (\texttt{crypto}, \texttt{repository}, \texttt{proxy}, \texttt{audit}, \texttt{llm}, \texttt{ui}) e la matrice RTM della SRS. In accordo con il requisito \texttt{RNF-13}, lo schema mette in evidenza quattro design pattern~\cite{gof}:
+\begin{enumerate}
+  \item \textbf{Protection Proxy} (\texttt{ISectionGateway} e \texttt{ProtectionProxy}): in un vault cifrato non esiste un oggetto sottostante che restituisca direttamente dati in chiaro, perché persistenza e crittografia sono separate. Abbiamo quindi introdotto l'interfaccia ristretta di sola lettura \texttt{ISectionGateway}, unica superficie visibile a \texttt{OllamaClient}. \texttt{ProtectionProxy} realizza \texttt{ISectionGateway} e controlla sessione, \emph{Honey-Sections} e stato della sezione prima di delegare a \texttt{StorageRepository} e \texttt{CryptoManager}, lasciando i metodi di scrittura accessibili solo all'interfaccia interna autenticata.
+  \item \textbf{Strategy} (\texttt{CipherStrategy} e \texttt{AESGCMStrategy}): \texttt{CryptoManager} mantiene un riferimento aggregato a \texttt{CipherStrategy}, implementata da \texttt{AESGCMStrategy} (AES-256-GCM con $IV$ a 96 bit e tag a 128 bit). Se in futuro servisse affiancare un altro cifrario AEAD (ad esempio \texttt{ChaCha20Poly1305}), basterebbe aggiungere una nuova sottoclasse senza toccare né la gestione delle chiavi né il Proxy.
+  \item \textbf{Repository / DAO} (\texttt{StorageRepository}): concentra in un solo punto le query parametrizzate su \texttt{sqlite3} (\texttt{RNF-04}), le transazioni ACID e il pragma \texttt{secure\_delete = ON} (\texttt{RNF-11}), convertendo le righe del database nelle classi di dominio \texttt{SectionMetadata}, \texttt{EncryptedRecord} e \texttt{AuditEvent}.
+  \item \textbf{Observer} (\texttt{AuditSubject}, \texttt{AuditLogger}, \texttt{AuditObserver} e \texttt{StreamlitDashboard}): la classe astratta \texttt{AuditSubject} aggrega una lista di osservatori (\texttt{0..*}) conformi a \texttt{AuditObserver}. \texttt{AuditLogger} specializza \texttt{AuditSubject}: ad ogni chiamata a \texttt{log\_event} crea l'istanza di \texttt{AuditEvent}, la salva su SQLite e invoca \texttt{notify(ev)}, aggiornando \texttt{StreamlitDashboard} senza accoppiare il backend all'interfaccia grafica.
+\end{enumerate}
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+  classbox/.style={
+    rectangle split, rectangle split parts=3,
+    draw=navy, semithick, fill=white,
+    inner sep=2.8pt,
+    font=\fontsize{6.1}{7.3}\selectfont\ttfamily,
+    align=left
+  },
+  ifacebox/.style={
+    rectangle split, rectangle split parts=2,
+    draw=navy, semithick, fill=softbg,
+    inner sep=2.8pt,
+    font=\fontsize{6.1}{7.3}\selectfont\ttfamily,
+    align=left
+  },
+  enumbox/.style={
+    rectangle split, rectangle split parts=2,
+    draw=framegray, semithick, fill=softbg,
+    inner sep=2.6pt,
+    font=\fontsize{6.0}{7.2}\selectfont\ttfamily,
+    align=left
+  },
+  entitybox/.style={
+    rectangle split, rectangle split parts=3,
+    draw=navy!85, semithick, fill=white,
+    inner sep=2.6pt,
+    font=\fontsize{6.0}{7.2}\selectfont\ttfamily,
+    align=left
+  },
+  assoc/.style={semithick, draw=navy, -{Stealth[open, length=5pt, width=4.2pt]}},
+  dep/.style={dashed, semithick, draw=black!70, -{Stealth[open, length=5pt, width=4.2pt]}},
+  realize/.style={dashed, semithick, draw=navy, -{Triangle[open, length=5.8pt, width=5.2pt]}},
+  inherit/.style={semithick, draw=navy, -{Triangle[open, length=5.8pt, width=5.2pt]}},
+  aggr/.style={semithick, draw=navy, {Diamond[open, length=6.2pt, width=4.8pt]}-},
+  comp/.style={semithick, draw=navy, {Diamond[length=6.2pt, width=4.8pt]}-},
+  mult/.style={font=\fontsize{6}{7}\selectfont\sffamily, text=black!85, inner sep=1pt},
+  role/.style={font=\fontsize{6}{7}\selectfont\itshape, text=navy!90, inner sep=1pt}
+]
+
+  % Coordinate X colonne (totale da 0.05 a 16.05 = 16.00 cm < 16.50 cm)
+  % Col 1: center 2.05 (w 3.90 -> 0.05..4.05)
+  % Col 2: center 7.95 (w 4.65 -> 5.55..10.35)
+  % Col 3: center 13.95 (w 4.00 -> 11.85..16.05)
+
+  % --- RIGA 1: Client e Interfaccia Gateway ---
+  \node[classbox, text width=3.90cm] (ollama) at (2.05, 0) {
+    \centering\normalfont\scriptsize\bfseries OllamaClient
+    \nodepart{second}
+    - model\_name : str\\
+    - endpoint : str
+    \nodepart{third}
+    + invia\_prompt(ctx: SessionContext,\\
+    \hspace*{0.7em}prompt: str) : str
+  };
+
+  \node[ifacebox, text width=4.65cm] (igateway) at (7.95, 0) {
+    \centering\normalfont\scriptsize\guillemotleft interface\guillemotright\\[-1pt]\bfseries ISectionGateway
+    \nodepart{second}
+    + richiedi\_dati\_sezione(ctx: SessionContext,\\
+    \hspace*{0.7em}nome\_sezione: str, query: str) : dict
+  };
+
+  \node[classbox, text width=4.00cm] (dash) at (13.95, 0) {
+    \centering\normalfont\scriptsize\bfseries StreamlitDashboard
+    \nodepart{second}
+    - active\_ctx : SessionContext [0..1]
+    \nodepart{third}
+    + on\_security\_event(ev: AuditEvent) : None\\
+    + render\_admin\_console() : None\\
+    + render\_ai\_playground() : None
+  };
+
+  % --- RIGA 2: SessionContext, ProtectionProxy, Observer ---
+  \node[classbox, text width=3.90cm] (ctx) at (2.05, -4.15) {
+    \centering\normalfont\scriptsize\bfseries SessionContext
+    \nodepart{second}
+    - session\_id : str \{readOnly\}\\
+    - role : str \{readOnly\}\\
+    - authorized\_sections : frozenset[str]\\
+    - \_status : SessionStatus = VALID
+    \nodepart{third}
+    + is\_valid() : bool\\
+    + is\_authorized(sezione: str) : bool\\
+    \textasciitilde\ terminate() : None
+  };
+
+  \node[classbox, text width=4.70cm] (proxy) at (7.95, -4.30) {
+    \centering\normalfont\scriptsize\bfseries ProtectionProxy
+    \nodepart{second}
+    - \_repo : StorageRepository\\
+    - \_crypto : CryptoManager\\
+    - \_audit : AuditLogger
+    \nodepart{third}
+    + richiedi\_dati\_sezione(ctx: SessionContext,\\
+    \hspace*{0.7em}nome\_sezione: str, query: str) : dict\\
+    + scrivi\_record(ctx: SessionContext,\\
+    \hspace*{0.7em}sezione: str, data: bytes) : int\\
+    + aggiorna\_record(ctx: SessionContext,\\
+    \hspace*{0.7em}rec\_id: int, data: bytes) : None\\
+    + elimina\_record(ctx: SessionContext,\\
+    \hspace*{0.7em}rec\_id: int) : None\\
+    - \_valida\_query(query: str) : dict
+  };
+
+  \node[ifacebox, text width=4.00cm] (iobs) at (13.95, -3.15) {
+    \centering\normalfont\scriptsize\guillemotleft interface\guillemotright\\[-1pt]\bfseries AuditObserver
+    \nodepart{second}
+    + on\_security\_event(ev: AuditEvent) : None
+  };
+
+  \node[classbox, text width=4.00cm] (subj) at (13.95, -5.90) {
+    \centering\normalfont\scriptsize\itshape\bfseries AuditSubject \{abstract\}
+    \nodepart{second}
+    - \_observers : list[AuditObserver]
+    \nodepart{third}
+    + attach(obs: AuditObserver) : None\\
+    + detach(obs: AuditObserver) : None\\
+    \# notify(ev: AuditEvent) : None
+  };
+
+  % --- RIGA 3: CryptoManager, StorageRepository, AuditLogger ---
+  \node[classbox, text width=4.15cm] (crypto) at (2.18, -10.40) {
+    \centering\normalfont\scriptsize\bfseries CryptoManager
+    \nodepart{second}
+    - \_kek : bytearray [0..1]\\
+    - \_strategy : CipherStrategy
+    \nodepart{third}
+    + derive\_kek(pw: str, salt: bytes) : None\\
+    + lock\_vault() : None\\
+    + generate\_wrapped\_dek() : tuple\\
+    + unwrap\_dek(m: SectionMetadata) : bytearray\\
+    + encrypt\_record(dek: bytearray,\\
+    \hspace*{0.7em}aad: bytes, data: bytes) : tuple\\
+    + decrypt\_record(dek: bytearray,\\
+    \hspace*{0.7em}rec: EncryptedRecord) : bytes\\
+    + rotate\_kek(old\_pw: str, new\_pw: str,\\
+    \hspace*{0.7em}sections: list) : list\\
+    + zeroize(buf: bytearray) : None
+  };
+
+  \node[classbox, text width=4.65cm] (repo) at (8.05, -10.40) {
+    \centering\normalfont\scriptsize\bfseries StorageRepository
+    \nodepart{second}
+    - \_db\_path : str
+    \nodepart{third}
+    + init\_schema(salt: bytes, tok: bytes) : None\\
+    + create\_section(m: SectionMetadata) : int\\
+    + get\_section\_meta(n: str) : SectionMetadata\\
+    + set\_section\_status(n: str,\\
+    \hspace*{0.7em}st: SectionStatus) : None\\
+    + shred\_section\_dek(name: str) : None\\
+    + vacuum\_shredded(sec\_id: int) : None\\
+    + insert\_record(r: EncryptedRecord) : int\\
+    + update\_record(r: EncryptedRecord) : None\\
+    + delete\_record(rec\_id: int) : None\\
+    + fetch\_records(sec\_id: int, f: dict) : list\\
+    + insert\_audit(ev: AuditEvent) : None
+  };
+
+  \node[classbox, text width=4.00cm] (audit) at (13.95, -9.75) {
+    \centering\normalfont\scriptsize\bfseries AuditLogger
+    \nodepart{second}
+    - \_repo : StorageRepository
+    \nodepart{third}
+    + log\_event(ctx: SessionContext, op: str,\\
+    \hspace*{0.7em}sez: str, esito: AuditOutcome) : None\\
+    + export\_logs(fmt: str, path: str) : None
+  };
+
+  % --- RIGA 4: Strategy ed Entità di Dominio (ben distanziate) ---
+  % CipherStrategy: x=1.95, w=3.65 -> 0.05..3.85
+  % SectionMetadata: x=6.05, w=3.05 -> 4.43..7.67
+  % EncryptedRecord: x=10.35, w=2.95 -> 8.78..11.92 (gap di 1.11 cm con SectionMetadata!)
+  % AuditEvent: x=14.35, w=3.15 -> 12.68..16.02
+  \node[ifacebox, text width=3.65cm] (istrat) at (1.95, -15.55) {
+    \centering\normalfont\scriptsize\guillemotleft interface\guillemotright\\[-1pt]\bfseries CipherStrategy
+    \nodepart{second}
+    + encrypt(k: bytearray, p: bytes,\\
+    \hspace*{0.7em}aad: bytes) : tuple\\
+    + decrypt(k: bytearray, iv: bytes,\\
+    \hspace*{0.7em}c: bytes, t: bytes, aad: bytes) : bytes
+  };
+
+  \node[classbox, text width=3.65cm] (aes) at (1.95, -18.80) {
+    \centering\normalfont\scriptsize\bfseries AESGCMStrategy
+    \nodepart{second}
+    - IV\_LEN : int = 12 \{readOnly\}\\
+    - TAG\_LEN : int = 16 \{readOnly\}
+    \nodepart{third}
+    + encrypt(k: bytearray, p: bytes,\\
+    \hspace*{0.7em}aad: bytes) : tuple\\
+    + decrypt(k: bytearray, iv: bytes,\\
+    \hspace*{0.7em}c: bytes, t: bytes, aad: bytes) : bytes
+  };
+
+  \node[entitybox, text width=3.05cm] (secmeta) at (6.05, -15.75) {
+    \centering\normalfont\scriptsize\bfseries SectionMetadata
+    \nodepart{second}
+    - section\_id : int\\
+    - name : str\\
+    - wrapped\_dek : bytes [0..1]\\
+    - dek\_iv : bytes\\
+    - dek\_tag : bytes\\
+    - status : SectionStatus\\
+    - is\_honey : bool = False
+    \nodepart{third}
+    + is\_active() : bool
+  };
+
+  \node[entitybox, text width=2.95cm] (encrec) at (10.35, -15.75) {
+    \centering\normalfont\scriptsize\bfseries EncryptedRecord
+    \nodepart{second}
+    - record\_id : int\\
+    - section\_id : int\\
+    - ciphertext : bytes\\
+    - iv : bytes\\
+    - tag : bytes
+    \nodepart{third}
+    + build\_aad() : bytes
+  };
+
+  \node[entitybox, text width=3.15cm] (audev) at (14.35, -15.75) {
+    \centering\normalfont\scriptsize\bfseries AuditEvent
+    \nodepart{second}
+    - timestamp\_utc : str\\
+    - session\_id : str\\
+    - caller\_role : str\\
+    - operation : str\\
+    - target\_section : str\\
+    - outcome : AuditOutcome
+    \nodepart{third}
+    + to\_dict() : dict
+  };
+
+  % --- RIGA 5: Enumerazioni di Dominio ---
+  \node[enumbox, text width=3.05cm] (enumsec) at (6.05, -19.15) {
+    \centering\normalfont\scriptsize\guillemotleft enumeration\guillemotright\\[-1pt]\bfseries SectionStatus
+    \nodepart{second}
+    ACTIVE\\
+    REVOKED\\
+    SHREDDED
+  };
+
+  \node[enumbox, text width=2.95cm] (enumsess) at (10.35, -19.15) {
+    \centering\normalfont\scriptsize\guillemotleft enumeration\guillemotright\\[-1pt]\bfseries SessionStatus
+    \nodepart{second}
+    VALID\\
+    TERMINATED
+  };
+
+  \node[enumbox, text width=3.15cm] (enumaud) at (14.35, -19.15) {
+    \centering\normalfont\scriptsize\guillemotleft enumeration\guillemotright\\[-1pt]\bfseries AuditOutcome
+    \nodepart{second}
+    SUCCESS\\
+    DENIED\\
+    HONEY\_TRIGGERED\\
+    TAMPER\_DETECTED
+  };
+
+  % === RELAZIONI ===
+  % OllamaClient -> ISectionGateway e SessionContext
+  \draw[assoc] (ollama.east) -- node[role, above=1.5pt] {invoca} node[mult, near end, below=2pt] {1} (igateway.west);
+  \draw[dep] (ollama.south) -- node[role, right=2pt] {\guillemotleft use\guillemotright} (ctx.north);
+
+  % ProtectionProxy realizza ISectionGateway
+  \draw[realize] (proxy.north) -- (igateway.south);
+
+  % ProtectionProxy -> SessionContext
+  \draw[dep] (proxy.west) -- node[role, above=1.5pt] {valida} (ctx.east);
+
+  % StreamlitDashboard realizza AuditObserver e usa ProtectionProxy (percorso ortogonale pulito)
+  \draw[realize] (dash.south) -- (iobs.north);
+  \draw[dep] ([yshift=-0.35cm]dash.west) -| node[role, above=1pt, pos=0.26] {usa} ([xshift=1.35cm]proxy.north);
+
+  % Pattern Observer: AuditSubject o--> AuditObserver, AuditLogger --|> AuditSubject
+  \draw[aggr] (subj.north) -- node[mult, near start, right=2.5pt] {1} node[mult, near end, right=2.5pt] {0..*} (iobs.south);
+  \draw[inherit] (audit.north) -- (subj.south);
+
+  % Associazioni da ProtectionProxy ai tre moduli core
+  \draw[assoc] (proxy.south west) -- node[mult, near end, right=2.5pt] {1} (crypto.north east);
+  \draw[assoc] (proxy.south) -- node[mult, near end, right=2.5pt] {1} (repo.north);
+  \draw[assoc] (proxy.south east) -- node[mult, near end, left=2.5pt] {1} (audit.north west);
+
+  % AuditLogger -> StorageRepository e creazione AuditEvent
+  \draw[assoc] (audit.west) -- node[mult, near end, above=2pt] {1} (repo.east);
+  \draw[dep] ([xshift=0.40cm]audit.south) -- node[role, right=2pt] {\guillemotleft create\guillemotright} (audev.north);
+
+  % Pattern Strategy: CryptoManager o--> CipherStrategy, AESGCMStrategy ..|> CipherStrategy
+  \draw[aggr] ([xshift=-0.23cm]crypto.south) -- node[mult, near start, right=2.5pt] {1} node[mult, near end, right=2.5pt] {1} (istrat.north);
+  \draw[realize] (aes.north) -- (istrat.south);
+
+  % Composizione SectionMetadata *-- EncryptedRecord (rombo pieno sul tutto: SectionMetadata)
+  \draw[comp] (secmeta.east) -- node[mult, pos=0.22, above=2.5pt] {1} node[mult, pos=0.82, above=2.5pt] {0..*} (encrec.west);
+
+  % StorageRepository gestisce le entità persistenti (linee ortogonali pulite)
+  \draw[assoc] ([xshift=-1.20cm]repo.south) -- node[mult, near end, left=2pt] {0..*} ([xshift=0.80cm]secmeta.north);
+  \draw[assoc] ([xshift=1.20cm]repo.south) -- node[mult, near end, left=2pt] {0..*} ([xshift=-0.90cm]encrec.north);
+  \draw[dep] ([xshift=1.85cm]repo.south) |- ([yshift=0.45cm]audev.north) -- (audev.north);
+
+\end{tikzpicture}
+\caption{Diagramma UML delle classi di SecVault con i quattro design pattern (\emph{Protection Proxy}, \emph{Strategy}, \emph{Repository/DAO}, \emph{Observer}), le entità di dominio e le enumerazioni.}
+\label{fig:classdiagram}
+\end{figure}
+
+\subsection{Dettaglio delle Classi e Scelte Implementative}
+Nella definizione delle classi abbiamo affrontato tre problemi pratici legati alla traduzione dei requisiti della SRS in Python:
+\begin{itemize}
+  \item \textbf{Protezione di \texttt{SessionContext} e terminazione su intrusione (\texttt{RF-04}, \texttt{RF-10})}: il contesto di sessione non deve essere modificabile dal client, ma deve poter passare a \texttt{TERMINATED} quando il Proxy intercetta una \emph{Honey-Section}. Congelare l'intera classe tramite \texttt{frozen=True} nel decoratore \texttt{@dataclass} impedirebbe anche al Proxy di invalidare la sessione. Abbiamo quindi esposto \texttt{session\_id}, \texttt{role} e l'insieme \texttt{authorized\_sections} (\texttt{frozenset[str]}) tramite \texttt{@property} prive di setter, lasciando l'attributo \texttt{\_status} modificabile solo dal metodo di package \texttt{terminate()}, che consente unicamente il passaggio irreversibile da \texttt{VALID} a \texttt{TERMINATED}.
+  \item \textbf{Gestione in RAM di KEK e DEK in \texttt{CryptoManager} (\texttt{RF-01}--\texttt{RF-03}, \texttt{RF-19}, \texttt{RNF-03})}: il campo \texttt{\_kek} ha molteplicità \texttt{[0..1]} perché vale \texttt{None} quando il vault è chiuso e contiene un \texttt{bytearray} da 32 byte quando è sbloccato. Al blocco del vault, \texttt{lock\_vault()} azzera il buffer con \texttt{zeroize()} prima di rimuovere il riferimento. Allo stesso modo \texttt{unwrap\_dek(m)} restituisce la chiave della singola sezione in un \texttt{bytearray} locale che il Proxy azzera a fine operazione. Per la rotazione della Master Password (\texttt{RF-19}), \texttt{rotate\_kek()} decifra e ricifra le sole \texttt{wrapped\_dek} delle sezioni non distrutte, evitando di dover rileggere e ricifrare i singoli record.
+  \item \textbf{Composizione dei record e costruzione dell'$AAD$ (\texttt{RF-05}--\texttt{RF-07}, \texttt{RF-12})}: la classe \texttt{SectionMetadata} è legata a \texttt{EncryptedRecord} da una \textbf{composizione} (rombo pieno sul lato del tutto, molteplicità \texttt{1} verso \texttt{0..*}), perché un record appartiene a un'unica sezione e diventa inutilizzabile non appena la sezione passa a \texttt{SHREDDED} (con \texttt{wrapped\_dek} azzerato e posto a \texttt{None}, da cui la molteplicità \texttt{[0..1]}). Il metodo \texttt{build\_aad()} concatena in formato fisso l'ID della sezione e l'ID del record (es.\ \texttt{b"sec:1|rec:42"}), così qualsiasi spostamento di un ciphertext su un'altra riga o sezione fa fallire la verifica del tag GCM con \texttt{InvalidTag}.
+\end{itemize}
+\FloatBarrier
+
+% =============================================================================
+\section{Diagramma di Sequenza}
+% =============================================================================
+
+\subsection{Scenario Modellato}
+La Figura~\ref{fig:seqdiagram} modella lo scenario end-to-end del caso d'uso \textbf{UC6 (\emph{Consulta dati sezione})}, avviato dall'\emph{Operatore} attraverso il client del banco di collaudo (\texttt{:OllamaClient}). Abbiamo scelto questa interazione perché coinvolge tutte le classi principali del sistema e mostra in sequenza temporale sia la decifratura just-in-time dei record, sia i tre blocchi deterministici previsti dalla SRS (sezione civetta, accesso non autorizzato o sezione revocata/distrutta, alterazione del database su disco).
+
+Per garantire la coerenza tra viste UML~\cite{uml25,fowler}, ogni messaggio inviato a una linea di vita nella Figura~\ref{fig:seqdiagram} corrisponde esattamente a un metodo dichiarato nella rispettiva classe della Figura~\ref{fig:classdiagram}, inclusi i tipi dei parametri e dei valori restituiti.
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+  lifelinebox/.style={
+    rectangle, draw=navy, semithick, fill=softbg,
+    minimum height=0.62cm, inner xsep=3pt, inner ysep=2pt,
+    font=\fontsize{6.2}{7.3}\selectfont\ttfamily, align=center
+  },
+  lifeline/.style={dashed, draw=black!55, thin},
+  actbar/.style={fill=navy!18, draw=navy, thin},
+  syncmsg/.style={semithick, draw=navy, -{Latex[length=4.8pt, width=3.8pt]}},
+  retmsg/.style={dashed, semithick, draw=black!70, -{Stealth[open, length=4.8pt, width=3.8pt]}},
+  errmsg/.style={dashed, semithick, draw=accent!85!black, -{Stealth[open, length=4.8pt, width=3.8pt]}},
+  msglbl/.style={font=\fontsize{5.95}{7.0}\selectfont\ttfamily, inner sep=0.9pt, fill=white, fill opacity=0.92, text opacity=1},
+  fragbox/.style={draw=navy!80, semithick},
+  guardlbl/.style={font=\fontsize{6.0}{7.0}\selectfont\ttfamily\bfseries, text=navy!95, fill=white, fill opacity=0.9, text opacity=1, inner sep=1pt, anchor=north west}
+]
+
+  % Coordinate X delle 8 linee di vita (totale entro 15.80 cm < 16.50 cm)
+  \def\xOp{0.55}
+  \def\xCli{2.25}
+  \def\xCtx{4.30}
+  \def\xPrx{6.55}
+  \def\xRep{9.45}
+  \def\xCry{11.80}
+  \def\xAud{13.85}
+  \def\xDsh{15.45}
+
+  % Testate partecipanti
+  \umlactor{\xOp, 0.32}{seqop}{Operatore}
+  \node[lifelinebox] (lcli) at (\xCli, 0) {:OllamaClient};
+  \node[lifelinebox] (lctx) at (\xCtx, 0) {ctx:Session\\[-1pt]Context};
+  \node[lifelinebox] (lprx) at (\xPrx, 0) {:Protection\\[-1pt]Proxy};
+  \node[lifelinebox] (lrep) at (\xRep, 0) {:Storage\\[-1pt]Repository};
+  \node[lifelinebox] (lcry) at (\xCry, 0) {:Crypto\\[-1pt]Manager};
+  \node[lifelinebox] (laud) at (\xAud, 0) {:Audit\\[-1pt]Logger};
+  \node[lifelinebox] (ldsh) at (\xDsh, 0) {:Streamlit\\[-1pt]Dashboard};
+
+  % Linee di vita verticali
+  \draw[lifeline] (\xOp, -0.75) -- (\xOp, -20.05);
+  \draw[lifeline] (lcli.south) -- (\xCli, -20.05);
+  \draw[lifeline] (lctx.south) -- (\xCtx, -20.05);
+  \draw[lifeline] (lprx.south) -- (\xPrx, -20.05);
+  \draw[lifeline] (lrep.south) -- (\xRep, -20.05);
+  \draw[lifeline] (lcry.south) -- (\xCry, -20.05);
+  \draw[lifeline] (laud.south) -- (\xAud, -20.05);
+  \draw[lifeline] (ldsh.south) -- (\xDsh, -20.05);
+
+  % Barre di attivazione principali
+  \filldraw[actbar] (\xCli-0.08, -0.95) rectangle (\xCli+0.08, -19.70);
+  \filldraw[actbar] (\xPrx-0.08, -1.40) rectangle (\xPrx+0.08, -19.35);
+
+  % 1. Avvio richiesta e controlli preliminari O(1)
+  \draw[syncmsg] (\xOp, -0.95) -- node[msglbl, above=1pt] {invia\_prompt(ctx, p)} (\xCli-0.08, -0.95);
+  \draw[syncmsg] (\xCli+0.08, -1.40) -- node[msglbl, above=1pt] {richiedi\_dati\_sezione(ctx, sez, query)} (\xPrx-0.08, -1.40);
+
+  \filldraw[actbar] (\xCtx-0.08, -1.88) rectangle (\xCtx+0.08, -2.26);
+  \draw[syncmsg] (\xPrx-0.08, -1.88) -- node[msglbl, above=1pt] {is\_valid()} (\xCtx+0.08, -1.88);
+  \draw[retmsg]  (\xCtx+0.08, -2.26) -- node[msglbl, above=0.5pt] {True} (\xPrx-0.08, -2.26);
+
+  % Automessaggio _valida_query
+  \filldraw[actbar] (\xPrx+0.02, -2.75) rectangle (\xPrx+0.15, -3.08);
+  \draw[syncmsg] (\xPrx+0.08, -2.60) -- (\xPrx+0.52, -2.60) -- (\xPrx+0.52, -2.85) -- node[msglbl, right=3pt, pos=0.1] {\_valida\_query(query)} (\xPrx+0.15, -2.85);
+
+  % Lettura metadati sezione O(1)
+  \filldraw[actbar] (\xRep-0.08, -3.42) rectangle (\xRep+0.08, -3.85);
+  \draw[syncmsg] (\xPrx+0.08, -3.42) -- node[msglbl, above=1pt] {get\_section\_meta(sez)} (\xRep-0.08, -3.42);
+  \draw[retmsg]  (\xRep-0.08, -3.85) -- node[msglbl, above=0.5pt] {meta} (\xPrx+0.08, -3.85);
+
+  % Verifica autorizzazione sul contesto
+  \filldraw[actbar] (\xCtx-0.08, -4.22) rectangle (\xCtx+0.08, -4.60);
+  \draw[syncmsg] (\xPrx-0.08, -4.22) -- node[msglbl, above=1pt] {is\_authorized(sez)} (\xCtx+0.08, -4.22);
+  \draw[retmsg]  (\xCtx+0.08, -4.60) -- node[msglbl, above=0.5pt] {auth\_ok} (\xPrx-0.08, -4.60);
+
+  % =========================================================================
+  % FRAMMENTO COMBINATO ESTERNO: alt (da x=1.55 a x=15.90, guardie a x=2.42!)
+  % =========================================================================
+  \draw[fragbox] (1.55, -4.98) rectangle (15.90, -19.18);
+  \filldraw[fill=navy!14, draw=navy!80, semithick] (1.55, -4.98) -- (2.05, -4.98) -- (2.05, -5.20) -- (1.93, -5.33) -- (1.55, -5.33) -- cycle;
+  \node[font=\fontsize{6.1}{7.0}\selectfont\sffamily\bfseries, text=navy, anchor=north west] at (1.59, -4.99) {alt};
+
+  % --- RAMO 1: [meta.is_honey == True] ---
+  \node[guardlbl, text=accent!85!black] at (2.42, -5.03) {[meta.is\_honey == True]};
+
+  \filldraw[actbar] (\xCtx-0.08, -5.62) rectangle (\xCtx+0.08, -5.90);
+  \draw[syncmsg] (\xPrx-0.08, -5.62) -- node[msglbl, above=1pt] {terminate()} (\xCtx+0.08, -5.62);
+
+  \filldraw[actbar] (\xAud-0.08, -6.12) rectangle (\xAud+0.08, -7.02);
+  \filldraw[actbar] (\xRep-0.08, -6.38) rectangle (\xRep+0.08, -6.62);
+  \filldraw[actbar] (\xDsh-0.08, -6.78) rectangle (\xDsh+0.08, -6.98);
+  \draw[syncmsg] (\xPrx+0.08, -6.12) -- node[msglbl, above=1pt, pos=0.44] {log\_event(ctx, "READ", sez, HONEY\_TRIGGERED)} (\xAud-0.08, -6.12);
+  \draw[syncmsg] (\xAud-0.08, -6.42) -- node[msglbl, above=1pt] {insert\_audit(ev)} (\xRep+0.08, -6.42);
+  \draw[syncmsg] (\xAud+0.08, -6.80) -- node[msglbl, above=1pt] {on\_security\_event(ev)} (\xDsh-0.08, -6.80);
+
+  \draw[errmsg] (\xPrx-0.08, -7.26) -- node[msglbl, above=0.5pt, text=accent!85!black] {IntrusionDetectedError} (\xCli+0.08, -7.26);
+
+  % Separatore Ramo 2
+  \draw[dashed, semithick, draw=navy!75] (1.55, -7.58) -- (15.90, -7.58);
+
+  % --- RAMO 2: [not auth_ok or not meta.is_active()] ---
+  \node[guardlbl] at (2.42, -7.63) {[not auth\_ok or not meta.is\_active()]};
+
+  \filldraw[actbar] (\xAud-0.08, -8.22) rectangle (\xAud+0.08, -9.08);
+  \filldraw[actbar] (\xRep-0.08, -8.48) rectangle (\xRep+0.08, -8.72);
+  \filldraw[actbar] (\xDsh-0.08, -8.86) rectangle (\xDsh+0.08, -9.05);
+  \draw[syncmsg] (\xPrx+0.08, -8.22) -- node[msglbl, above=1pt, pos=0.44] {log\_event(ctx, "READ", sez, DENIED)} (\xAud-0.08, -8.22);
+  \draw[syncmsg] (\xAud-0.08, -8.52) -- node[msglbl, above=1pt] {insert\_audit(ev)} (\xRep+0.08, -8.52);
+  \draw[syncmsg] (\xAud+0.08, -8.88) -- node[msglbl, above=1pt] {on\_security\_event(ev)} (\xDsh-0.08, -8.88);
+
+  \draw[errmsg] (\xPrx-0.08, -9.32) -- node[msglbl, above=0.5pt, text=accent!85!black] {AccessDeniedError} (\xCli+0.08, -9.32);
+
+  % Separatore Ramo 3
+  \draw[dashed, semithick, draw=navy!75] (1.55, -9.64) -- (15.90, -9.64);
+
+  % --- RAMO 3: [else] Sezione ACTIVE e autorizzata ---
+  \node[guardlbl] at (2.42, -9.69) {[else: sezione ACTIVE e autorizzata]};
+
+  % Unwrap DEK on-demand in RAM
+  \filldraw[actbar] (\xCry-0.08, -10.22) rectangle (\xCry+0.08, -10.64);
+  \draw[syncmsg] (\xPrx+0.08, -10.22) -- node[msglbl, above=1pt, pos=0.58] {unwrap\_dek(meta)} (\xCry-0.08, -10.22);
+  \draw[retmsg]  (\xCry-0.08, -10.64) -- node[msglbl, above=0.5pt, pos=0.42] {dek : bytearray} (\xPrx+0.08, -10.64);
+
+  % Fetch record cifrati da SQLite (spazio ampio 2.90 cm, zero collisioni)
+  \filldraw[actbar] (\xRep-0.08, -11.08) rectangle (\xRep+0.08, -11.50);
+  \draw[syncmsg] (\xPrx+0.08, -11.08) -- node[msglbl, above=1pt] {fetch\_records(meta.section\_id, f)} (\xRep-0.08, -11.08);
+  \draw[retmsg]  (\xRep-0.08, -11.50) -- node[msglbl, above=0.5pt] {records} (\xPrx+0.08, -11.50);
+
+  % Frammento loop per la verifica e decifratura dei record estratti
+  \draw[fragbox, draw=navy!65] (5.82, -11.78) rectangle (12.35, -12.68);
+  \filldraw[fill=navy!10, draw=navy!65, semithick] (5.82, -11.78) -- (6.38, -11.78) -- (6.38, -11.98) -- (6.26, -12.10) -- (5.82, -12.10) -- cycle;
+  \node[font=\fontsize{5.9}{6.8}\selectfont\sffamily\bfseries, text=navy, anchor=north west] at (5.85, -11.79) {loop};
+  \node[guardlbl] at (6.72, -11.81) {[rec in records]};
+
+  \filldraw[actbar] (\xCry-0.08, -12.32) rectangle (\xCry+0.08, -12.58);
+  \draw[syncmsg] (\xPrx+0.08, -12.32) -- node[msglbl, above=1pt, pos=0.55] {decrypt\_record(dek, rec)} (\xCry-0.08, -12.32);
+
+  % Frammento combinato annidato: alt verifica integrità GCM / AAD
+  \draw[fragbox, draw=framegray] (1.66, -12.88) rectangle (15.76, -18.98);
+  \filldraw[fill=black!8, draw=framegray, semithick] (1.66, -12.88) -- (2.10, -12.88) -- (2.10, -13.08) -- (1.98, -13.20) -- (1.66, -13.20) -- cycle;
+  \node[font=\fontsize{5.9}{6.8}\selectfont\sffamily\bfseries, text=framegray!90!black, anchor=north west] at (1.69, -12.89) {alt};
+
+  % Sottoramo 3.1: [tag GCM e AAD validi su tutti i record]
+  \node[guardlbl] at (2.42, -12.92) {[tag GCM e AAD validi]};
+  \draw[retmsg] (\xCry-0.08, -13.40) -- node[msglbl, above=0.5pt, pos=0.42] {plaintext} (\xPrx+0.08, -13.40);
+
+  \filldraw[actbar] (\xCry-0.08, -13.85) rectangle (\xCry+0.08, -14.10);
+  \draw[syncmsg] (\xPrx+0.08, -13.85) -- node[msglbl, above=1pt, pos=0.58] {zeroize(dek)} (\xCry-0.08, -13.85);
+
+  \filldraw[actbar] (\xAud-0.08, -14.45) rectangle (\xAud+0.08, -15.22);
+  \filldraw[actbar] (\xRep-0.08, -14.70) rectangle (\xRep+0.08, -14.92);
+  \filldraw[actbar] (\xDsh-0.08, -15.02) rectangle (\xDsh+0.08, -15.19);
+  \draw[syncmsg] (\xPrx+0.08, -14.45) -- node[msglbl, above=1pt, pos=0.44] {log\_event(ctx, "READ", sez, SUCCESS)} (\xAud-0.08, -14.45);
+  \draw[syncmsg] (\xAud-0.08, -14.72) -- node[msglbl, above=1pt] {insert\_audit(ev)} (\xRep+0.08, -14.72);
+  \draw[syncmsg] (\xAud+0.08, -15.04) -- node[msglbl, above=1pt] {on\_security\_event(ev)} (\xDsh-0.08, -15.04);
+
+  \draw[retmsg] (\xPrx-0.08, -15.50) -- node[msglbl, above=0.5pt] {dati\_decifrati : dict} (\xCli+0.08, -15.50);
+
+  % Separatore Sottoramo 3.2
+  \draw[dashed, semithick, draw=framegray] (1.66, -15.88) -- (15.76, -15.88);
+
+  % Sottoramo 3.2: [else: bit alterati o violazione AAD]
+  \node[guardlbl, text=accent!85!black] at (2.42, -15.93) {[else: bit alterati o violazione AAD]};
+  \draw[errmsg] (\xCry-0.08, -16.45) -- node[msglbl, above=0.5pt, pos=0.42, text=accent!85!black] {InvalidTag} (\xPrx+0.08, -16.45);
+
+  \filldraw[actbar] (\xCry-0.08, -16.90) rectangle (\xCry+0.08, -17.15);
+  \draw[syncmsg] (\xPrx+0.08, -16.90) -- node[msglbl, above=1pt, pos=0.58] {zeroize(dek)} (\xCry-0.08, -16.90);
+
+  \filldraw[actbar] (\xAud-0.08, -17.50) rectangle (\xAud+0.08, -18.28);
+  \filldraw[actbar] (\xRep-0.08, -17.75) rectangle (\xRep+0.08, -17.97);
+  \filldraw[actbar] (\xDsh-0.08, -18.08) rectangle (\xDsh+0.08, -18.25);
+  \draw[syncmsg] (\xPrx+0.08, -17.50) -- node[msglbl, above=1pt, pos=0.44] {log\_event(ctx, "READ", sez, TAMPER\_DETECTED)} (\xAud-0.08, -17.50);
+  \draw[syncmsg] (\xAud-0.08, -17.77) -- node[msglbl, above=1pt] {insert\_audit(ev)} (\xRep+0.08, -17.77);
+  \draw[syncmsg] (\xAud+0.08, -18.10) -- node[msglbl, above=1pt] {on\_security\_event(ev)} (\xDsh-0.08, -18.10);
+
+  \draw[errmsg] (\xPrx-0.08, -18.65) -- node[msglbl, above=0.5pt, text=accent!85!black] {InvalidTag} (\xCli+0.08, -18.65);
+
+  % Risposta finale verso l'Operatore
+  \draw[retmsg] (\xCli-0.08, -19.62) -- node[msglbl, above=0.5pt] {esito / risposta} (\xOp, -19.62);
+
+\end{tikzpicture}
+\caption{Diagramma UML di sequenza per lo scenario end-to-end \texttt{UC6} (\emph{Consulta dati sezione}), con mediazione del \texttt{ProtectionProxy}, intercettazione delle \emph{Honey-Sections} e verifica AEAD.}
+\label{fig:seqdiagram}
+\end{figure}
+
+\subsection{Analisi della Sequenza Temporale}
+Dalla lettura verticale della Figura~\ref{fig:seqdiagram} emergono quattro scelte progettuali direttamente collegate ai requisiti non funzionali della SRS:
+\begin{enumerate}
+  \item \textbf{Controlli preliminari in $\mathcal{O}(1)$ senza accesso alle chiavi (\texttt{RNF-05}, \texttt{RNF-07})}: all'arrivo di \texttt{richiedi\_dati\_sezione(ctx, sez, query)}, il \texttt{:ProtectionProxy} controlla la validità del contesto (\texttt{is\_valid()}), valida il filtro escludendo costrutti SQL (\texttt{\_valida\_query}), legge la sola riga dei metadati (\texttt{get\_section\_meta}) e verifica \texttt{is\_authorized(sez)}. Nei primi due rami del frammento \texttt{alt} il \texttt{:CryptoManager} non viene mai interpellato, per cui le DEK delle sezioni vietate o civetta rimangono sempre cifrate.
+  \item \textbf{Precedenza del controllo \emph{Honey-Section} sui permessi (\texttt{RF-08}, \texttt{RF-10})}: la guardia \texttt{[meta.is\_honey == True]} viene valutata \emph{prima} di \texttt{auth\_ok}. Poiché una sezione trappola (come \texttt{admin\_master\_passwords}) non viene mai inserita tra le sezioni autorizzate di un profilo utente, invertire l'ordine dei due controlli degraderebbe il tentativo di intrusione a un normale rifiuto (\texttt{DENIED}), senza attivare \texttt{terminate()} sul \texttt{SessionContext} né l'allarme \texttt{HONEY\_TRIGGERED}.
+  \item \textbf{Commit dell'Audit Log prima delle eccezioni (\texttt{RF-14}, \texttt{RF-15})}: in ciascuno dei tre rami di errore (\texttt{HONEY\_TRIGGERED}, \texttt{DENIED} e \texttt{TAMPER\_DETECTED}), l'invocazione sincrona di \texttt{log\_event} su \texttt{:AuditLogger}, il salvataggio su SQLite (\texttt{insert\_audit}) e la notifica alla dashboard (\texttt{on\_security\_event}) terminano \emph{prima} che l'eccezione risalga a \texttt{:OllamaClient}, garantendo la persistenza della traccia di audit anche se il client interrompe l'esecuzione.
+  \item \textbf{Decifratura just-in-time e blocco \texttt{finally} per le chiavi (\texttt{RF-07}, \texttt{RF-09}, \texttt{RNF-03})}: nel ramo \texttt{[else]} la DEK è decifrata in un \texttt{bytearray} appena prima del ciclo \texttt{loop} sui record estratti da \texttt{fetch\_records}. Il frammento \texttt{alt} interno evidenzia che \texttt{zeroize(dek)} viene eseguito sia sul percorso valido sia dopo un \texttt{InvalidTag}: nell'implementazione Python questo si traduce in un blocco \texttt{try...finally}, così che nemmeno un record alterato su disco possa lasciare la chiave di sezione in chiaro in memoria.
+\end{enumerate}
+\FloatBarrier
+
+% =============================================================================
+\section{Verifica di Coerenza tra i Diagrammi e Conclusioni}
+% =============================================================================
+Per assicurarci che i tre diagrammi descrivano un unico modello coerente senza discrepanze sui nomi delle classi, sugli stati delle enumerazioni o sulle firme dei metodi, abbiamo eseguito una verifica incrociata riassunta nella Tabella~\ref{tab:coerenza}.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{3.15cm} >{\raggedright\arraybackslash}p{4.35cm} Y @{}}
+\toprule
+Concetto & Casi d'Uso (Fig.~\ref{fig:usecase}) & Classi (Fig.~\ref{fig:classdiagram}) & Sequenza (Fig.~\ref{fig:seqdiagram}) \\
+\midrule
+Mediazione delle letture & \texttt{UC6} (\emph{Consulta dati sezione}), include \texttt{UC4} & \texttt{ISectionGateway} realizzato da \texttt{ProtectionProxy} & Chiamata \texttt{richiedi\_dati\_sezione} da \texttt{:OllamaClient} a \texttt{:ProtectionProxy} \\
+Contesto di sessione & \texttt{UC3} (configurazione) e \texttt{UC4} (convalida) & \texttt{SessionContext} ed enum \texttt{SessionStatus} (\texttt{VALID}, \texttt{TERMINATED}) & Linea di vita \texttt{ctx:SessionContext} con \texttt{is\_valid()}, \texttt{is\_authorized()}, \texttt{terminate()} \\
+Difesa con Honey-Sections & \texttt{UC2} (creazione) e \texttt{UC11} (\texttt{<<extend>>} su \texttt{UC6}) & Attributo \texttt{is\_honey : bool} in \texttt{SectionMetadata} & Primo ramo \texttt{[meta.is\_honey == True]} del frammento \texttt{alt} esterno \\
+Integrità AEAD e anti-splicing & \texttt{UC5} (binding $AAD$) e \texttt{UC12} (\texttt{<<extend>>} su \texttt{UC6}) & \texttt{EncryptedRecord} (\texttt{build\_aad()}), \texttt{CryptoManager}, \texttt{AESGCMStrategy} & Ciclo \texttt{loop} su \texttt{decrypt\_record} e ramo \texttt{InvalidTag} nel frammento \texttt{alt} interno \\
+Ciclo di vita della sezione & \texttt{UC2}, \texttt{UC7} (revoca), \texttt{UC8} (distruzione), \texttt{UC13} (bonifica) & \texttt{SectionMetadata}, enum \texttt{SectionStatus} (\texttt{ACTIVE}, \texttt{REVOKED}, \texttt{SHREDDED}), \texttt{StorageRepository} & Guardia \texttt{[not auth\_ok or not meta.is\_active()]} nel secondo ramo \texttt{alt} \\
+Audit e notifica real-time & \texttt{UC10} e postcondizioni di \texttt{UC6}, \texttt{UC8}, \texttt{UC11}, \texttt{UC12} & \texttt{AuditSubject}, \texttt{AuditLogger}, \texttt{AuditObserver}, \texttt{AuditEvent}, \texttt{AuditOutcome} & Catena sincrona \texttt{log\_event} $\rightarrow$ \texttt{insert\_audit} $\rightarrow$ \texttt{on\_security\_event} \\
+\bottomrule
+\end{tabularx}
+\caption{Verifica di coerenza incrociata tra i tre diagrammi UML.}
+\label{tab:coerenza}
+\end{table}
+
+Questo documento chiude la fase di progettazione \texttt{F3} della WBS. Le interfacce fissate nel diagramma delle classi e il flusso di mediazione del diagramma di sequenza guidano ora il completamento degli Incrementi~2 e~3 (\texttt{ProtectionProxy}, \emph{Crypto-Shredding}, integrazione con Ollama e dashboard Streamlit) e la scrittura dei test automatici con \texttt{pytest} in vista del \emph{feature freeze} del 23 dicembre.
+
+\begin{thebibliography}{99}
+
+\bibitem{sda}
+I.~Tomasicchio e F.~Muolo, ``SecVault: Motore di Memorizzazione a Sezioni Crittografate e Gateway di Sicurezza Zero-Trust -- Stato dell'Arte, Analisi della Concorrenza e Scelte Progettuali,'' Ingegneria del Software, Politecnico di Bari, 2026.
+
+\bibitem{srs}
+I.~Tomasicchio e F.~Muolo, ``SecVault: Specifica dei Requisiti Software -- Requisiti Funzionali e Non Funzionali (SRS),'' Ingegneria del Software, Politecnico di Bari, 2026.
+
+\bibitem{gantt}
+I.~Tomasicchio e F.~Muolo, ``SecVault: Pianificazione e Analisi dei Costi -- Diagramma di Gantt, Distribuzione del Lavoro e Stima dei Costi,'' Ingegneria del Software, Politecnico di Bari, 2026.
+
+\bibitem{uml25}
+Object Management Group (OMG), \emph{Unified Modeling Language Specification}, Version~2.5.1, 2017. [Online]. Disponibile: \url{https://www.omg.org/spec/UML/}
+
+\bibitem{fowler}
+M.~Fowler, \emph{UML Distilled: A Brief Guide to the Standard Object Modeling Language}, 3rd ed. Addison-Wesley, Boston, MA, USA, 2004.
+
+\bibitem{cockburn}
+A.~Cockburn, \emph{Writing Effective Use Cases}. Addison-Wesley, Boston, MA, USA, 2001.
+
+\bibitem{gof}
+E.~Gamma, R.~Helm, R.~Johnson, and J.~Vlissides, \emph{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley Professional, Reading, MA, USA, 1994.
+
+\bibitem{sommerville}
+I.~Sommerville, \emph{Software Engineering}, 10th ed. Pearson, 2016.
+
+\end{thebibliography}
+
+\end{document}

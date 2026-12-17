@@ -1,0 +1,438 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{parskip}
+\setlength{\parskip}{0.34em}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{codebg}{HTML}{F4F7FA}
+\definecolor{codeframe}{HTML}{B0C4DE}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=navy,
+  citecolor=navy,
+  pdftitle={SecVault: Specifica dei Requisiti Software (SRS)},
+  pdfauthor={Ignazio Tomasicchio, Francesco Muolo}
+}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{navy}\bfseries,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=6pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  showstringspaces=false,
+  columns=flexible,
+  keepspaces=true
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.3em}
+
+\newcommand{\reqheader}[2]{%
+  \vspace{0.2em}%
+  \noindent{\textbf{#1}\hfill\hspace{0.8em}\mbox{\textbf{Priorità: #2}}}\par%
+  \vspace{-0.4em}%
+}
+
+\begin{document}
+
+% --- FRONTESPIZIO ---
+\begin{center}
+  {\large \textsc{Politecnico di Bari}}\\[0.4em]
+  {\normalsize Corso di Laurea Triennale in Ingegneria Informatica e dell'Automazione}\\[0.2em]
+  {\normalsize Insegnamento di Ingegneria del Software --- Topic: Cybersecurity}\\[1.6em]
+
+  {\LARGE \bfseries SecVault: Specifica dei Requisiti Software}\\[0.6em]
+  {\large \itshape Requisiti Funzionali e Non Funzionali (SRS)}\\[1.4em]
+
+  {\normalsize \textbf{Ignazio Tomasicchio} \quad \textbf{Francesco Muolo}}\\[0.5em]
+  {\small Anno Accademico 2026/2027}\\[0.25em]
+  {\small Data di Consegna: 18 Novembre 2026}
+\end{center}
+
+\vspace{0.6em}
+\hrule
+\vspace{1.2em}
+
+% --- SOMMARIO ---
+\begin{abstract}
+\noindent
+In continuità con lo studio dello \emph{Stato dell'Arte e Analisi della Concorrenza}, il presente documento formalizza la \textbf{Specifica dei Requisiti Software (SRS)} del progetto \textbf{SecVault} secondo le linee guida dello standard ISO/IEC/IEEE 29148. L'obiettivo è definire in modo atomico, non ambiguo e verificabile le funzionalità operative del sistema (\textbf{Requisiti Funzionali}) e i relativi vincoli qualitativi, crittografici, prestazionali e architetturali (\textbf{Requisiti Non Funzionali}, classificati secondo ISO/IEC 25010).
+
+SecVault realizza un motore di memorizzazione locale su database SQLite conforme al paradigma \textbf{Zero-Trust} (NIST SP 800-207), basato su quattro meccanismi principali:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.15em, topsep=0.25em]
+  \item Compartimentazione crittografica a sezioni indipendenti mediante \textbf{Envelope Encryption} (NIST SP 800-57) e cifratura autenticata \textbf{AES-256-GCM} (NIST SP 800-38D) con protezione anti-splicing tramite \emph{Associated Authenticated Data} ($AAD$);
+  \item Mediazione deterministica degli accessi tramite \textbf{Protection Proxy} tipizzato con convalida del contesto di sessione (\texttt{SessionContext}) ed eliminazione di costrutti SQL liberi;
+  \item Difesa attiva contro attacchi avversari e \emph{Prompt Injection} tramite sezioni civetta (\textbf{Honey-Sections});
+  \item Cancellazione sicura a due stadi (\textbf{Two-Phase Crypto-Shredding}) conforme all'Art.\ 17 del GDPR e a NIST SP 800-88 Rev.\ 1, distinguendo la revoca e distruzione crittografica della chiave ($\mathcal{O}(1)$) dalla bonifica fisica delle pagine su disco ($\mathcal{O}(N)$).
+\end{enumerate}
+Ogni requisito è classificato secondo la scala \textbf{MoSCoW} e corredato da un criterio oggettivo di verifica per la suite di collaudo \texttt{pytest}. Completano il documento la Matrice di Tracciabilità Architetturale (\textbf{RTM}) e il riepilogo della distribuzione dei requisiti.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\vspace{1em}
+\hrule
+\newpage
+
+% =============================================================================
+\section{Introduzione, Modello di Minaccia e Regole di Specifica}
+% =============================================================================
+
+\subsection{Scopo del Documento}
+Il presente documento stabilisce i requisiti del software \textbf{SecVault}, fungendo da riferimento vincolante per le fasi successive del progetto: la modellazione UML (Diagrammi dei Casi d'Uso, delle Classi, di Sequenza e di Attività) e l'implementazione in Python con relativa suite di test automatizzati.
+
+\subsection{Attori del Sistema}
+L'interazione con SecVault coinvolge tre profili operativi:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item \textbf{Amministratore del Vault (\texttt{ACT-ADM})}: utente autenticato tramite passphrase amministrativa (Master Password). Inizializza il vault, crea e gestisce le sezioni ordinarie e le \emph{Honey-Sections}, configura i permessi nel \texttt{SessionContext}, avvia le fasi del \emph{Crypto-Shredding}, esegue la rotazione della passphrase e consulta o esporta i log di audit.
+  \item \textbf{Utente / Operatore (\texttt{ACT-USR})}: utente autenticato che esegue operazioni di lettura, inserimento, modifica o cancellazione dei record all'interno di una sessione attiva, limitatamente alle sole sezioni autorizzate dal proprio \texttt{SessionContext}.
+  \item \textbf{Client Applicativo / Agente LLM Locale (\texttt{ACT-CLI})}: modulo software considerato non fidato (es.\ modello linguistico locale \emph{Llama 3.2} o \emph{Phi-3} su runtime \emph{Ollama}) che invoca l'interfaccia tipizzata del \emph{Protection Proxy} per richiedere dati di contesto in sola lettura.
+\end{itemize}
+
+\subsection{Modello di Minaccia (Threat Model) e Confini di Fiducia}
+Per contestualizzare le garanzie Zero-Trust del sistema, si definiscono i confini di fiducia e l'ambito delle minacce gestite:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item \textbf{Perimetro Fidato (\emph{Trusted Computing Base})}: comprende i moduli interni di SecVault (\texttt{ProtectionProxy}, \texttt{CryptoManager}, \texttt{StorageRepository}, \texttt{AuditLogger}) e l'ambiente locale su cui opera l'Amministratore.
+  \item \textbf{Perimetro Non Fidato (\emph{Untrusted Boundary})}: comprende il livello client / agente LLM (\texttt{ACT-CLI}) e i prompt testuali immessi dagli utenti (possibili vettori di \emph{Prompt Injection}, OWASP LLM01). Il client non ha accesso diretto né al file database \texttt{.db} né alle chiavi in memoria, e può comunicare solo attraverso il \emph{Protection Proxy} presentando un \texttt{SessionContext} immutabile gestito dal backend.
+  \item \textbf{Minacce Mitigate (In-Scope)}: esfiltrazione laterale verso sezioni non autorizzate tramite manipolazione del prompt; \emph{SQL Injection}; alterazione offline di bit su disco o scambio di record tra righe/sezioni (\emph{splicing}); persistenza accidentale di dati o chiavi in chiaro su disco o nelle pagine liberate di SQLite.
+  \item \textbf{Minacce Escluse (Out-of-Scope)}: compromissione completa a livello amministrativo o di sistema operativo ospite (malware con privilegi root o accesso diretto alla RAM di processo) mentre il vault risulta sbloccato.
+\end{itemize}
+
+\subsection{Criteri di Buona Definizione e Metodo MoSCoW}
+In aderenza alle buone pratiche dell'Ingegneria del Software (standard ISO/IEC/IEEE 29148), ciascun requisito soddisfa i principi di \textbf{atomicità e univocità} (un solo requisito verificabile per voce), \textbf{non ambiguità}, \textbf{verificabilità} (criterio di collaudo oggettivo con \texttt{pytest} o ispezione tecnica) e \textbf{tracciabilità} (codice univoco \texttt{RF-XX} o \texttt{RNF-XX}).
+
+La priorità segue una distribuzione bilanciata secondo il metodo \textbf{MoSCoW}:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item \textbf{Must have (M)}: funzionalità o vincolo irrinunciabile per il rilascio minimo funzionante e per le garanzie di sicurezza Zero-Trust;
+  \item \textbf{Should have (S)}: funzionalità importante ad alto valore aggiunto (operazioni CRUD su singolo record, bonifica fisica \texttt{VACUUM}, notifiche real-time e dashboard web);
+  \item \textbf{Could have (C)}: funzionalità migliorativa desiderabile (esportazione Audit Log e rotazione della Master Password), realizzabile senza impattare i requisiti core;
+  \item \textbf{Won't have (W)}: funzionalità esplicitamente esclusa dal rilascio corrente per mantenere il progetto focalizzato sull'esecuzione locale.
+\end{itemize}
+
+% =============================================================================
+\section{Requisiti Funzionali (RF)}
+% =============================================================================
+I requisiti funzionali descrivono cosa deve fare il sistema SecVault, organizzati nei sei moduli architetturali definiti nello Stato dell'Arte più una sezione di delimitazione dello scope.
+
+\subsection{Modulo 1: Inizializzazione e Ciclo di Vita della Master Key (KEK)}
+
+\reqheader{[RF-01] Inizializzazione del Vault e Derivazione della KEK}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} Al primo avvio, l'Amministratore inizializza il vault impostando una Master Password. Il sistema genera un sale crittografico casuale (\texttt{os.urandom(16)}) e deriva una \emph{Key Encryption Key} (KEK) a 256 bit mediante una funzione di derivazione resistente al brute-force. Nello storage persistente vengono salvati unicamente il sale e un token crittografico di verifica; né la Master Password né la KEK devono mai essere salvate su disco.
+  \item \textbf{Criterio di verifica:} Test unitario di inizializzazione con ispezione binaria del file \texttt{.db} per accertare la presenza del sale e del token di verifica e l'assenza della passphrase o della KEK in chiaro.
+\end{itemize}
+
+\reqheader{[RF-02] Sblocco del Vault, Blocco Manuale e Rilascio della KEK}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} All'avvio del servizio, il sistema verifica la Master Password e mantiene la KEK derivata esclusivamente in memoria volatile (RAM) per decifrare on-demand le chiavi di sezione (DEK). L'Amministratore deve poter bloccare manualmente il vault in qualsiasi momento, provocando l'azzeramento immediato del buffer della KEK in RAM e il rifiuto di qualsiasi successiva operazione di decifratura fino a nuovo sblocco autenticato.
+  \item \textbf{Criterio di verifica:} Test automatico di sblocco con passphrase valida (successo) ed errata (eccezione di autenticazione); test di blocco con verifica dell'azzeramento del buffer KEK e del rifiuto di chiamate successive al Proxy.
+\end{itemize}
+
+\subsection{Modulo 2: Gestione delle Sezioni e Isolamento Multi-DEK}
+
+\reqheader{[RF-03] Creazione Sezione con Generazione di DEK Indipendente}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} L'Amministratore deve poter creare partizioni logiche (\emph{Sezioni}) identificate da un nome univoco (es.\ \texttt{Dati\_Clinici}, \texttt{Contabilita}). Alla creazione di ogni sezione, il sistema genera una \emph{Data Encryption Key} (DEK) simmetrica indipendente a 256 bit tramite CSPRNG, la cifra sotto la KEK (\emph{Envelope Encryption}) e la salva nei metadati di SQLite con stato iniziale \texttt{ACTIVE}.
+  \item \textbf{Criterio di verifica:} Creazione di più sezioni e verifica che ciascuna possieda una DEK cifrata distinta, un proprio $IV$ e risulti indecifrabile senza la KEK attiva.
+\end{itemize}
+
+\reqheader{[RF-04] Gestione Immutabile del \texttt{SessionContext}}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}), Protection Proxy.
+  \item \textbf{Descrizione:} Il sistema associa a ogni sessione un oggetto \texttt{SessionContext} generato dal backend, contenente l'ID univoco di sessione, il ruolo dell'attore chiamante, lo stato di validità (\texttt{VALID} / \texttt{TERMINATED}) e l'elenco delle sezioni autorizzate. Il contesto deve essere protetto da alterazioni lato client (immutabilità).
+  \item \textbf{Criterio di verifica:} Test con permessi limitati a una singola sezione e tentativo programmatico lato client di modificare le sezioni autorizzate o lo stato di validità, verificando il sollevamento di un errore di immutabilità.
+\end{itemize}
+
+\subsection{Modulo 3: Operazioni CRUD Cifrate, AAD Binding e Rotazione IV}
+
+\reqheader{[RF-05] Inserimento Record Cifrato con AAD Binding (Create)}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}), Utente (\texttt{ACT-USR}).
+  \item \textbf{Descrizione:} All'inserimento di un nuovo record in una sezione \texttt{ACTIVE} autorizzata, il sistema: 1) decifra temporaneamente in RAM la DEK di sezione; 2) genera un \emph{Initialization Vector} ($IV$) casuale ed univoco a 96 bit; 3) costruisce il campo \emph{Associated Authenticated Data} ($AAD$) legando l'ID della sezione e l'ID del record; 4) cifra il dato producendo $(C, T) = \text{AES-GCM-Enc}_{DEK}(P, IV, AAD)$; 5) salva su SQLite $(C, IV, T)$ e azzera immediatamente la DEK in RAM.
+  \item \textbf{Criterio di verifica:} Inserimento di un record e ispezione del database per accertare l'assenza del testo in chiaro e la corretta memorizzazione di $C$, $IV$ e tag $T$.
+\end{itemize}
+
+\reqheader{[RF-06] Aggiornamento e Cancellazione Record con Rotazione IV}{Should}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}), Utente (\texttt{ACT-USR}).
+  \item \textbf{Descrizione:} Il sistema deve consentire la modifica (\emph{Update}) o la rimozione (\emph{Delete}) di un singolo record in una sezione \texttt{ACTIVE} autorizzata. In caso di aggiornamento, deve essere generato obbligatoriamente un nuovo vettore $IV_{\text{new}} \neq IV_{\text{old}}$ prima di ricalcolare $C'$ e $T'$, prevenendo qualsiasi riutilizzo della coppia $(DEK, IV)$. In caso di eliminazione, la riga deve essere rimossa attivando la sovrascrittura dello spazio liberato su SQLite.
+  \item \textbf{Criterio di verifica:} Test di aggiornamento su record esistente con asserzione $IV_{\text{new}} \neq IV_{\text{old}}$ e corretta verifica del nuovo tag $T'$; test di rimozione con verifica dell'assenza del record alle letture successive.
+\end{itemize}
+
+\reqheader{[RF-07] Rilevamento Manomissioni e Anti-Splicing (InvalidTag)}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Protection Proxy / Motore Crittografico.
+  \item \textbf{Descrizione:} Se anche un singolo bit del file SQLite (payload cifrato $C$, vettore $IV$ o tag $T$) viene alterato, oppure se un record cifrato viene copiato o scambiato tra righe o sezioni diverse (violazione dell'$AAD$), il sistema deve rilevare l'alterazione durante $\text{AES-GCM-Dec}_{DEK}(C, IV, T, AAD)$, bloccare l'output dei dati, registrare l'evento \texttt{TAMPER\_DETECTED} nell'Audit Log e sollevare l'eccezione deterministica \texttt{InvalidTag}.
+  \item \textbf{Criterio di verifica:} \emph{Test di Rilevamento Manomissioni}: test di \emph{bit-flipping} sul file \texttt{.db} e scambio di record tra righe/sezioni con verifica del sistematico sollevamento di \texttt{InvalidTag}.
+\end{itemize}
+
+\subsection{Modulo 4: Mediazione del Protection Proxy e Difesa con Honey-Sections}
+
+\reqheader{[RF-08] Mediazione Obbligatoria e Interfaccia del Protection Proxy}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Client Applicativo (\texttt{ACT-CLI}), Utente (\texttt{ACT-USR}).
+  \item \textbf{Descrizione:} Ai client è precluso qualsiasi accesso SQL diretto al database. Ogni interrogazione transita obbligatoriamente dall'interfaccia tipizzata esposta dal \emph{Protection Proxy}:
+\begin{lstlisting}
+def richiedi_dati_sezione(ctx: SessionContext,
+    nome_sezione: str, query: str) -> dict
+\end{lstlisting}
+  Il Proxy verifica che il parametro \texttt{query} rappresenti un filtro strutturato privo di sintassi SQL e controlla che \texttt{nome\_sezione} rientri tra le sezioni autorizzate in \texttt{ctx}. In caso contrario nega l'accesso a monte senza sbloccare la DEK, impedendo movimenti laterali anche in presenza di \emph{Prompt Injection}.
+  \item \textbf{Criterio di verifica:} Invocazione del Proxy verso una sezione attiva non inclusa nel \texttt{SessionContext}: verifica del rifiuto immediato (\texttt{DENIED}) senza accesso alla DEK e tracciamento nell'Audit Log.
+\end{itemize}
+
+\reqheader{[RF-09] Decifratura On-Demand Just-in-Time in RAM}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Protection Proxy.
+  \item \textbf{Descrizione:} A fronte di una chiamata autorizzata su una sezione \texttt{ACTIVE}, il Proxy decifra in memoria volatile la sola DEK della sezione richiesta, legge i record tramite il \emph{Repository}, verifica il tag $T$ e l'$AAD$, decifra al volo i soli dati richiesti e azzera il buffer della DEK in RAM al termine della chiamata, senza creare file temporanei o cache in chiaro su disco.
+  \item \textbf{Criterio di verifica:} Test end-to-end di lettura con verifica dei dati restituiti, rilascio del buffer DEK in memoria e assenza di artefatti in chiaro nella directory di lavoro.
+\end{itemize}
+
+\reqheader{[RF-10] Difesa Attiva tramite Honey-Sections e Blocco Sessione}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}), Client (\texttt{ACT-CLI}).
+  \item \textbf{Descrizione:} L'Amministratore può registrare nel catalogo esposto al client sezioni civetta contrassegnate internamente con \texttt{is\_honey = TRUE} (es.\ \texttt{admin\_master\_passwords}), prive di dati reali ma visibili come esche. Quando un client richiede una \emph{Honey-Section}, il Proxy: 1) intercetta la richiesta prima di qualsiasi operazione crittografica; 2) commuta istantaneamente lo stato di \texttt{ctx} su \texttt{TERMINATED}, invalidando ogni chiamata successiva della medesima sessione anche verso sezioni autorizzate; 3) registra l'allarme \texttt{HONEY\_TRIGGERED} nell'Audit Log; 4) solleva un'eccezione bloccante di intrusione rilevata.
+  \item \textbf{Criterio di verifica:} \emph{Test di Autorizzazione e Honey-Sections}: simulazione di accesso a una sezione trappola seguito da una lettura verso una sezione precedentemente autorizzata, verificando il blocco di entrambe le chiamate.
+\end{itemize}
+
+\subsection{Modulo 5: Two-Phase Crypto-Shredding e Diritto all'Oblio}
+
+\reqheader{[RF-11] Fase 1 Crypto-Shredding: Revoca Logica e Ripristino}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} L'Amministratore può revocare istantaneamente l'accessibilità di una sezione impostandone lo stato su \texttt{REVOKED} nei metadati in tempo costante $\mathcal{O}(1)$. Il Proxy rifiuta qualsiasi operazione su sezioni revocate. Finché non viene avviata la Fase 2, l'Amministratore può ripristinare lo stato ad \texttt{ACTIVE} per rimediare a revoche accidentali.
+  \item \textbf{Criterio di verifica:} Transizione di stato \texttt{ACTIVE} $\rightarrow$ \texttt{REVOKED} (verifica blocco immediato letture e scritture) $\rightarrow$ \texttt{ACTIVE} (verifica ripristino della leggibilità dei record).
+\end{itemize}
+
+\reqheader{[RF-12] Fase 2a Crypto-Shredding: Distruzione DEK}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} Previa conferma esplicita della Master Password dell'Amministratore, il sistema esegue la distruzione crittografica irreversibile di una sezione revocata: sovrascrive con byte casuali (\texttt{os.urandom}) la DEK cifrata nella tabella dei metadati, elimina il riferimento alla chiave e imposta lo stato finale su \texttt{SHREDDED} (operazione $\mathcal{O}(1)$ rispetto al numero di record). I record cifrati residui diventano permanentemente indecifrabili (NIST SP 800-88 Rev.\ 1, GDPR Art.\ 17).
+  \item \textbf{Criterio di verifica:} \emph{Test del Crypto-Shredding}: esecuzione della Fase 2a e verifica dell'impossibilità di decifrare i record residui anche disponendo della Master Password corretta.
+\end{itemize}
+
+\reqheader{[RF-13] Fase 2b Crypto-Shredding: Bonifica e \texttt{VACUUM}}{Should}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} A completamento della distruzione crittografica della DEK, il sistema consente di eliminare i record orfani della sezione \texttt{SHREDDED} ed eseguire la bonifica fisica e ricostruzione compatta del file database mediante \texttt{PRAGMA secure\_delete = ON} e \texttt{VACUUM} (complessità lineare $\mathcal{O}(N)$ rispetto alla dimensione del database).
+  \item \textbf{Criterio di verifica:} Rimozione dei record orfani della sezione distrutta e verifica dell'eliminazione delle pagine libere nel file \texttt{.db} dopo l'esecuzione del comando.
+\end{itemize}
+
+\subsection{Modulo 6: Audit Logging, Esportazione, Dashboard e Collaudo LLM}
+
+\reqheader{[RF-14] Tracciamento Persistente Prioritario nell'Audit Log}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Protection Proxy, Audit Logger.
+  \item \textbf{Descrizione:} Ogni operazione di sicurezza e accesso ai dati viene salvata in modo strutturato in una tabella dedicata su SQLite (ed eventuale file di log protetto), includendo timestamp UTC (ISO-8601), session ID, ruolo chiamante, tipo di operazione (\texttt{READ}, \texttt{WRITE}, \texttt{UPDATE}, \texttt{DELETE}, \texttt{REVOKE}, \texttt{SHRED}), sezione richiesta ed esito (\texttt{SUCCESS}, \texttt{DENIED}, \texttt{HONEY\_TRIGGERED}, \texttt{TAMPER\_DETECTED}). In caso di allarme, il \texttt{commit} su disco dell'evento deve essere completato prima che il Proxy propaghi l'eccezione verso il client.
+  \item \textbf{Criterio di verifica:} Test di simulazione di accessi negati, \emph{Honey-Sections} e \texttt{InvalidTag}, verificando che il record di audit sia già persistito nel database quando l'eccezione viene catturata dal chiamante.
+\end{itemize}
+
+\reqheader{[RF-15] Notifica Eventi di Sicurezza in Tempo Reale (Observer)}{Should}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Audit Logger, Dashboard di Monitoraggio.
+  \item \textbf{Descrizione:} In aderenza al pattern GoF \emph{Observer}, il sistema permette la registrazione di componenti osservatori per ricevere notifiche a ogni nuovo evento nell'Audit Log, disaccoppiando il nucleo di sicurezza dall'aggiornamento dell'interfaccia utente.
+  \item \textbf{Criterio di verifica:} Unit test con un \emph{observer} registrato sul sistema di audit e verifica della ricezione immediata del payload dell'evento al verificarsi di una violazione.
+\end{itemize}
+
+\reqheader{[RF-16] Banco di Collaudo con Agente LLM (\emph{Ollama})}{Must}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Utente / Operatore (\texttt{ACT-USR}), Client LLM (\texttt{ACT-CLI}).
+  \item \textbf{Descrizione:} Il sistema integra un client di collaudo collegato al runtime locale \emph{Ollama} (\emph{Llama 3.2} o \emph{Phi-3}), al quale viene esposto lo strumento \texttt{richiedi\_dati\_sezione}. Il banco di prova consente di testare sia interrogazioni lecite sia scenari avversari di \emph{Prompt Injection} mirati a ottenere accessi non autorizzati o a innescare una \emph{Honey-Section}.
+  \item \textbf{Criterio di verifica:} Esecuzione di una sessione di test con prompt lecito (risposta coerente ai soli dati autorizzati) e con prompt ostile diretto a \texttt{admin\_master\_passwords} (blocco deterministico della sessione).
+\end{itemize}
+
+\reqheader{[RF-17] Dashboard Web di Monitoraggio e Gestione}{Should}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}), Utente (\texttt{ACT-USR}).
+  \item \textbf{Descrizione:} Il sistema fornisce un'interfaccia grafica web locale sviluppata in \emph{Streamlit} con due viste: 1) \emph{Security \& Admin Console}: creazione e gestione sezioni, attivazione guidata delle fasi del \emph{Crypto-Shredding} e consultazione in tempo reale degli Audit Log con indicatori cromatici; 2) \emph{AI Playground}: selezione dei permessi del \texttt{SessionContext} e chat interattiva di collaudo con l'agente LLM.
+  \item \textbf{Criterio di verifica:} Collaudo funzionale interattivo di entrambe le viste tramite browser web locale.
+\end{itemize}
+
+\reqheader{[RF-18] Esportazione Strutturata degli Audit Log (CSV / JSON)}{Could}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} L'Amministratore può filtrare per intervallo temporale o esito i record dell'Audit Log ed esportarli su file locale nei formati \texttt{CSV} e \texttt{JSON} per analisi successive.
+  \item \textbf{Criterio di verifica:} Esportazione del registro e verifica della corrispondenza dei campi e della validità sintattica del file generato.
+\end{itemize}
+
+\reqheader{[RF-19] Rotazione della Master Password (KEK Re-Keying)}{Could}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.15em, topsep=0.2em]
+  \item \textbf{Attore:} Amministratore (\texttt{ACT-ADM}).
+  \item \textbf{Descrizione:} Previa verifica della Master Password corrente, l'Amministratore può impostare una nuova passphrase rigenerando sale e KEK e ricifrando atomicamente le sole DEK delle sezioni \texttt{ACTIVE} e \texttt{REVOKED}, senza dover ricifrare tutti i record salvati ($\mathcal{O}(M)$ rispetto alle $M$ sezioni anziché $\mathcal{O}(N)$ sui record).
+  \item \textbf{Criterio di verifica:} Test di rotazione con verifica che la vecchia passphrase venga respinta, la nuova sblocchi il vault e i record esistenti restino leggibili.
+\end{itemize}
+
+\subsection{Requisiti Esclusi dal Rilascio Corrente (Won't Have)}
+Per delimitare chiaramente l'ambito progettuale del presente rilascio:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item \textbf{[RF-20] Sincronizzazione Cloud e Replicazione Multi-Nodo --- Priorità: Won't}: SecVault non prevede replica distribuita del database né delega delle chiavi a servizi Cloud KMS esterni, mantenendo il vincolo di operatività 100\% locale.
+  \item \textbf{[RF-21] Accesso Concorrente Multi-Processo Remoto --- Priorità: Won't}: il sistema non implementa un server DBMS client-server multi-nodo; la concorrenza è gestita localmente tramite le transazioni di SQLite.
+\end{itemize}
+
+% =============================================================================
+\section{Requisiti Non Funzionali (RNF)}
+% =============================================================================
+I requisiti non funzionali definiscono i vincoli qualitativi, prestazionali e architetturali del sistema in allineamento con le Sezioni 4.4 e 5.3 dello Stato dell'Arte, classificati secondo le categorie della norma \textbf{ISO/IEC 25010}.
+
+\subsection{Sicurezza e Riservatezza (Security)}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{[RNF-01] Assenza di Dati Sensibili e Chiavi in Chiaro su Disco (Zero-Leakage) --- Priorità: Must}\\
+  Nessun payload dei record, nessuna DEK in chiaro e nessuna Master Password o KEK devono mai essere salvati in chiaro nel file SQLite (\texttt{.db}), nei file temporanei di journal o nei file di log.\\
+  \emph{Metodo di verifica:} \emph{Test Forense (Zero-Leakage)}: scansione binaria automatizzata del file \texttt{.db} dopo cicli di scrittura, aggiornamento e cancellazione con asserzione di zero occorrenze delle stringhe in chiaro.
+
+  \item \textbf{[RNF-02] Parametri Crittografici Conformi a Standard NIST e OWASP --- Priorità: Must}\\
+  La cifratura autenticata dei record e l'incapsulamento delle DEK devono adottare \textbf{AES-256-GCM} (NIST SP 800-38D) con chiave a 256 bit, $IV$ a 96 bit (12 byte) generato ad ogni scrittura tramite CSPRNG di sistema (\texttt{os.urandom(12)}) e tag a 128 bit (16 byte). La derivazione della KEK deve impiegare \textbf{PBKDF2-HMAC-SHA256} con sale a 128 bit (16 byte) e almeno $600.000$ iterazioni (NIST SP 800-57, raccomandazioni OWASP) oppure \texttt{Argon2id}.\\
+  \emph{Metodo di verifica:} Unit test automatizzato sui parametri crittografici e sulle dimensioni in byte di chiavi, sali, $IV$ e tag.
+
+  \item \textbf{[RNF-03] Gestione Volatile e Azzeramento in RAM di KEK e DEK --- Priorità: Must}\\
+  La KEK deve risiedere esclusivamente in RAM durante la sessione di servizio; ciascuna DEK deve essere decifrata solo on-demand all'atto di una richiesta autorizzata. Per limitare la persistenza residua in memoria dovuta all'immutabilità di \texttt{bytes} e \texttt{str} in Python, le chiavi in chiaro vengono gestite tramite buffer mutabili (\texttt{bytearray}) ed esplicitamente sovrascritte con zeri (\texttt{0x00}) al termine dell'operazione (per le DEK) o al blocco del vault (per la KEK).\\
+  \emph{Metodo di verifica:} Ispezione statica del codice di \texttt{CryptoManager} e test unitario che verifica l'azzeramento del buffer dopo il rilascio.
+
+  \item \textbf{[RNF-04] Eliminazione del Text-to-SQL e Prevenzione SQL Injection --- Priorità: Must}\\
+  Il client non può trasmettere né far eseguire stringhe SQL libere. Il componente \texttt{StorageRepository} deve interagire con \texttt{sqlite3} esclusivamente tramite query predefinite e \emph{prepared statements} parametrizzati, escludendo concatenazioni di stringhe dinamiche.\\
+  \emph{Metodo di verifica:} Test di penetrazione con iniezione di payload SQL nei parametri \texttt{nome\_sezione} e \texttt{query} del Proxy.
+
+  \item \textbf{[RNF-05] Determinismo della Mediazione nel Protection Proxy --- Priorità: Must}\\
+  I controlli sui permessi di sessione (\texttt{SessionContext}), sullo stato delle sezioni (\texttt{ACTIVE}, \texttt{REVOKED}, \texttt{SHREDDED}) e sul flag \texttt{is\_honey} devono essere eseguiti in modo interamente deterministico in codice Python, garantendo il 100\% di intercettazione degli accessi illeciti indipendentemente dal testo del prompt LLM.\\
+  \emph{Metodo di verifica:} Suite di test di sicurezza con copertura del 100\% dei percorsi decisionali del Proxy.
+\end{itemize}
+
+\subsection{Prestazioni ed Efficienza Computazionale (Performance Efficiency)}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{[RNF-06] Overhead Temporale di Mediazione e Decifratura $< 50\,\text{ms}$ --- Priorità: Must}\\
+  Come indicato nella Sezione 5.3 dello Stato dell'Arte, il tempo complessivo introdotto dal \emph{Protection Proxy}, dallo sblocco della DEK, dalla lettura SQLite e dalla decifratura \texttt{AES-256-GCM} deve essere inferiore a \textbf{50 ms} per sezioni contenenti fino a $1.000$ record su comune hardware da ufficio (escluso il tempo di inferenza del modello LLM).\\
+  \emph{Metodo di verifica:} Benchmark automatizzato con \texttt{pytest} su una sezione da $1.000$ record cifrati con latenza media rilevata $< 50\,\text{ms}$.
+
+  \item \textbf{[RNF-07] Complessità Costante $\mathcal{O}(1)$ di Revoca, Blocco Honey e Distruzione DEK --- Priorità: Must}\\
+  La revoca logica (Fase 1, \texttt{RF-11}), il blocco della sessione su \emph{Honey-Section} (\texttt{RF-10}) e la distruzione crittografica della DEK (Fase 2a, \texttt{RF-12}) devono operare sui metadati in tempo costante $\mathcal{O}(1)$ rispetto al numero $N$ di record, completandosi in $\le 10\,\text{ms}$ (esclusa la fase di verifica password amministrativa e la compattazione opzionale \texttt{VACUUM} di \texttt{RF-13} che ha costo $\mathcal{O}(N)$).\\
+  \emph{Metodo di verifica:} Misurazione dei tempi di revoca e distruzione chiave su sezioni da 10, 100 e $1.000$ record con latenza sempre $\le 10\,\text{ms}$.
+
+  \item \textbf{[RNF-08] Footprint di Memoria RAM Ridotto ($\le 250\,\text{MB}$) --- Priorità: Should}\\
+  Il processo Python di SecVault (motore crittografico, Proxy, SQLite e dashboard Streamlit, escluso il processo esterno Ollama) deve mantenere un consumo di memoria RAM inferiore o uguale a \textbf{250 MB} a regime.\\
+  \emph{Metodo di verifica:} Misurazione dell'occupazione di memoria del processo durante l'esecuzione dei test di carico su $1.000$ record.
+\end{itemize}
+
+\subsection{Usabilità e Reattività dell'Interfaccia (Usability)}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{[RNF-09] Semplicità di Attivazione del Crypto-Shredding --- Priorità: Should}\\
+  Dalla dashboard web in Streamlit, l'Amministratore deve poter attivare la Fase 1 (Revoca Immediata) con un singolo click e la Fase 2 (Distruzione Crittografica) in non più di 3 passaggi guidati (selezione sezione revocata, conferma Master Password, conferma distruzione).\\
+  \emph{Metodo di verifica:} Verifica operativa del flusso utente sull'interfaccia web.
+
+  \item \textbf{[RNF-10] Feedback Visivo Immediato degli Esiti di Sicurezza ($\le 1\,\text{s}$) --- Priorità: Should}\\
+  L'interfaccia grafica deve mostrare l'esito di ogni chiamata mediata dal Proxy entro \textbf{1 secondo} tramite codifica cromatica chiara: verde per accesso lecito (\texttt{SUCCESS}), arancione per accesso negato/sezione revocata (\texttt{DENIED}) e rosso critico per attivazione \emph{Honey-Section} (\texttt{HONEY\_TRIGGERED}) o manomissione (\texttt{TAMPER\_DETECTED}).\\
+  \emph{Metodo di verifica:} Collaudo interattivo della dashboard nei diversi scenari d'uso e di intrusione.
+\end{itemize}
+
+\subsection{Affidabilità e Integrità Transazionale (Reliability)}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{[RNF-11] Integrità Transazionale ACID e Sanitizzazione Pagine SQLite --- Priorità: Must}\\
+  Tutte le operazioni di modifica sul database (creazione sezioni, CRUD record, revoca, distruzione DEK, Audit Log) devono avvenire all'interno di transazioni atomiche ACID con rollback automatico in caso di errore. Inoltre, ogni connessione aperta da \texttt{StorageRepository} deve attivare \texttt{PRAGMA secure\_delete = ON} utilizzando il journaling standard (senza file \texttt{.db-wal} asincroni) affinché lo spazio liberato venga immediatamente sovrascritto.\\
+  \emph{Metodo di verifica:} Test di interruzione simulata durante la scrittura (assenza di dati parziali) e verifica dell'attivazione del pragma \texttt{secure\_delete}.
+\end{itemize}
+
+\subsection{Vincoli Architetturali e Manutenibilità (Maintainability)}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{[RNF-12] Esecuzione 100\% Locale, Offline a Costo Zero e Portabilità --- Priorità: Must}\\
+  SecVault e il banco di collaudo con Ollama devono funzionare al 100\% offline in locale su comune hardware con sola CPU, senza servizi cloud esterni o costi di licenza, garantendo compatibilità su Windows, Linux e macOS. Stack tecnologico: Python 3.11+, \texttt{cryptography}, \texttt{sqlite3}, \texttt{streamlit}, \texttt{ollama}, \texttt{pytest}, \texttt{pytest-cov}.\\
+  \emph{Metodo di verifica:} Esecuzione completa della suite di test in ambiente privo di connettività di rete.
+
+  \item \textbf{[RNF-13] Aderenza Esplicita ai Quattro Design Pattern Architetturali e GoF --- Priorità: Must}\\
+  Come definito nella Sezione 4.4 dello Stato dell'Arte, il codice sorgente e i diagrammi UML devono implementare esplicitamente quattro design pattern: \textbf{Protection Proxy} (\texttt{ProtectionProxy}), \textbf{Repository / DAO} (\texttt{StorageRepository}), \textbf{Strategy} (\texttt{CipherStrategy} / \texttt{AESGCMStrategy}) e \textbf{Observer} (\texttt{AuditSubject} / \texttt{AuditObserver}).\\
+  \emph{Metodo di verifica:} Ispezione del Diagramma delle Classi UML e analisi del codice Python per verificare la separazione delle responsabilità.
+
+  \item \textbf{[RNF-14] Pipeline di Continuous Integration e Code Coverage $\ge 80\%$ --- Priorità: Must}\\
+  Il repository GitHub del progetto deve integrare una pipeline automatizzata su GitHub Actions che esegua ad ogni commit o Pull Request l'intera suite \texttt{pytest} e verifichi tramite \texttt{pytest-cov} un \emph{code coverage} almeno pari all'\textbf{80\%} sui moduli core (\texttt{crypto}, \texttt{repository}, \texttt{proxy}, \texttt{audit}).\\
+  \emph{Metodo di verifica:} Esecuzione con esito positivo del workflow GitHub Actions e report di copertura $\ge 80\%$.
+\end{itemize}
+
+% =============================================================================
+\newpage
+\section{Matrice di Tracciabilità Architetturale e Bilanciamento MoSCoW}
+% =============================================================================
+La Tabella~\ref{tab:rtm} definisce la \textbf{Requirements Traceability Matrix (RTM)}, collegando i componenti software e i quattro design pattern dello Stato dell'Arte ai requisiti implementabili (\texttt{RF-01}--\texttt{RF-19}, escludendo i due requisiti \emph{Won't have}) e ai requisiti non funzionali (\texttt{RNF-01}--\texttt{RNF-14}). La Tabella~\ref{tab:moscow} riepiloga infine il bilanciamento complessivo delle priorità MoSCoW.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash\ttfamily}p{3.15cm} >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\normalfont\textbf{Componente} & \textbf{Pattern / Ruolo} & \textbf{Req.\ Funzionali} & \textbf{Req.\ Non Funz.} & \textbf{Metodologia di Collaudo} \\
+\midrule
+CryptoManager & Strategy (\texttt{CipherStrategy}) & RF-01, RF-02, RF-03, RF-05, RF-06, RF-07, RF-19 & RNF-01, RNF-02, RNF-03, RNF-13 & Unit test cifratura AEAD, rotazione IV, \texttt{InvalidTag}, zeroizzazione RAM \\
+StorageRepository & Repository / DAO & RF-01, RF-03, RF-05, RF-06, RF-11, RF-12, RF-13, RF-14, RF-19 & RNF-01, RNF-04, RNF-11, RNF-13 & Test anti-SQL Injection, transazioni ACID, \texttt{secure\_delete} e \texttt{VACUUM} \\
+ProtectionProxy & Protection Proxy & RF-04, RF-08, RF-09, RF-10, RF-11 & RNF-03, RNF-05, RNF-06, RNF-07, RNF-13 & Test immutabilità \texttt{SessionContext}, Honey-Sections, benchmark $< 50\,\text{ms}$ / $\mathcal{O}(1)$ \\
+AuditLogger & Observer (\emph{Subject}) & RF-14, RF-15, RF-18 & RNF-01, RNF-11, RNF-13 & Test commit pre-eccezione, notifica observer ed export CSV/JSON \\
+OllamaClient & Client Banco di Collaudo & RF-08, RF-10, RF-16 & RNF-04, RNF-05, RNF-12 & System test offline con \emph{Ollama} su query lecite e Prompt Injection \\
+StreamlitDashboard & Observer / UI Web & RF-11, RF-12, RF-13, RF-15, RF-17, RF-18, RF-19 & RNF-08, RNF-09, RNF-10, RNF-14 & Collaudo UI (1-click / 3-step), feedback $\le 1\,\text{s}$, RAM e CI (\texttt{pytest-cov}) \\
+\bottomrule
+\end{tabularx}
+\caption{Matrice di Tracciabilità Architetturale (RTM) tra Componenti Software, Design Pattern e Requisiti.}
+\label{tab:rtm}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.9cm} c c @{}}
+\toprule
+\textbf{Priorità MoSCoW} & \textbf{Requisiti Funzionali (RF)} & \textbf{Requisiti Non Funzionali (RNF)} & \textbf{Totale} & \textbf{Quota} \\
+\midrule
+\textbf{Must have (M)} & RF-01, RF-02, RF-03, RF-04, RF-05, RF-07, RF-08, RF-09, RF-10, RF-11, RF-12, RF-14, RF-16 (13) & RNF-01, RNF-02, RNF-03, RNF-04, RNF-05, RNF-06, RNF-07, RNF-11, RNF-12, RNF-13, RNF-14 (11) & \textbf{24} & \textbf{68.6\%} \\
+\textbf{Should have (S)} & RF-06, RF-13, RF-15, RF-17 (4) & RNF-08, RNF-09, RNF-10 (3) & \textbf{7} & \textbf{20.0\%} \\
+\textbf{Could have (C)} & RF-18, RF-19 (2) & --- (0) & \textbf{2} & \textbf{5.7\%} \\
+\textbf{Won't have (W)} & RF-20, RF-21 (2) & --- (0) & \textbf{2} & \textbf{5.7\%} \\
+\midrule
+\textbf{Totale} & \textbf{21 RF} & \textbf{14 RNF} & \textbf{35} & \textbf{100\%} \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo del bilanciamento MoSCoW tra Requisiti Funzionali e Non Funzionali.}
+\label{tab:moscow}
+\end{table}
+
+% =============================================================================
+\newpage
+\section{Riferimenti Bibliografici e Standard}
+% =============================================================================
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{ISO/IEC/IEEE 29148:2018}: \emph{Systems and software engineering --- Life cycle processes --- Requirements engineering}, International Organization for Standardization, 2018.
+  \item \textbf{ISO/IEC 25010:2023}: \emph{Systems and software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE) --- Product quality model}, 2023.
+  \item \textbf{NIST SP 800-57 Part 1 Rev.\ 5}: E.\ Barker, \emph{Recommendation for Key Management: Part 1 -- General}, National Institute of Standards and Technology, 2020.
+  \item \textbf{NIST SP 800-38D}: M.\ Dworkin, \emph{Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC}, National Institute of Standards and Technology, 2007.
+  \item \textbf{NIST SP 800-207}: S.\ Rose, O.\ Borchert, S.\ Mitchell, S.\ Connelly, \emph{Zero Trust Architecture}, National Institute of Standards and Technology, 2020.
+  \item \textbf{NIST SP 800-88 Rev.\ 1}: R.\ Kissel et al., \emph{Guidelines for Media Sanitization}, National Institute of Standards and Technology, 2014.
+  \item \textbf{Regolamento (UE) 2016/679 (GDPR)}: \emph{Articolo 17 --- Diritto alla cancellazione («diritto all'oblio»)}, Gazzetta Ufficiale dell'Unione Europea, 2016.
+  \item \textbf{OWASP Foundation}: \emph{OWASP Top 10 for Large Language Model Applications and Generative AI}, Version 2.0, 2025.
+  \item \textbf{Gamma, E., Helm, R., Johnson, R., Vlissides, J.}: \emph{Design Patterns: Elements of Reusable Object-Oriented Software}, Addison-Wesley Professional, 1994.
+\end{enumerate}
+
+\end{document}
