@@ -26,10 +26,6 @@ htmlcov/
 *.key
 *.p12
 *.pfx
-*secret*
-!secvault/**
-!tests/**
-!docs/**
 
 # Database SQLite, journal e artefatti runtime temporanei
 *.db
