@@ -21,7 +21,7 @@ SecVault è un motore di persistenza locale su **SQLite** progettato secondo il 
 4. **Two-Phase Crypto-Shredding (GDPR Art. 17, NIST SP 800-88 Rev. 1):**
    - **Fase 1 (Revoca logica $\mathcal{O}(1)$):** transizione reversibile `ACTIVE <-> REVOKED`.
    - **Fase 2a (Distruzione crittografica $\mathcal{O}(1)$):** previa conferma della Master Password, sovrascrittura casuale della `DEK` cifrata e stato irreversibile `SHREDDED`.
-   - **Fase 2b (Bonifica fisica $\mathcal{O}(N)$):** rimozione dei record orfani con `PRAGMA secure_delete = ON` (journaling `DELETE`, nessun file `.db-wal`) e ricostruzione compatta tramite `VACUUM`.
+   - **Fase 2b (Bonifica fisica $\mathcal{O}(N)$):** rimozione dei record orfani con `PRAGMA secure_delete = ON` (rollback journal in memoria `MEMORY`, nessun file `.db-wal` né `.db-journal` su disco) e ricostruzione compatta tramite `VACUUM`.
 5. **Quattro Design Pattern Espliciti (`RNF-13`):**
    - *Protection Proxy* (`ISectionGateway` / `ProtectionProxy`)
    - *Strategy* (`CipherStrategy` / `AESGCMStrategy`)
