@@ -1,0 +1,70 @@
+# Ambiente virtuale e cache Python
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Test, coverage e analisi statica
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Segreti, credenziali e variabili d'ambiente
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+!secvault/**
+!tests/**
+!docs/**
+
+# Database SQLite, journal e artefatti runtime temporanei
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+demo_data/
+
+# Dipendenze esterne / IDE / OS
+node_modules/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# File ausiliari di compilazione LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# Bozze preliminari interne antecedenti ai deliverable ufficiali
+docs/stato_dell_arte_v1_esteso.tex
+docs/stato_dell_arte_v2_triennale.tex
+docs/stato_dell_arte_analisi_concorrenza.tex
+docs/SecVault_AI_Stato_dell_Arte_V1_Esteso.pdf
+docs/SecVault_AI_Stato_dell_Arte_V2_Triennale.pdf
+
+# Cartelle di staging e pacchetto finale di consegna
+src_consegna/
+*.zip
