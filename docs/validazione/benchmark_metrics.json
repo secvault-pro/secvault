@@ -1,0 +1,135 @@
+{
+  "timestamp_utc": "2026-12-17T18:21:06.637244+00:00",
+  "environment": {
+    "python_version": "3.14.8",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "ollama_daemon_installed": false
+  },
+  "cryptography": {
+    "pbkdf2_iterations": 600000,
+    "pbkdf2_derivation_ms": 374.8,
+    "salt_bits": 128,
+    "kek_dek_bits": 256,
+    "gcm_iv_bits": 96,
+    "gcm_tag_bits": 128
+  },
+  "performance_rnf06_read_scaling": {
+    "10": {
+      "mean_ms": 6.54,
+      "median_ms": 5.795,
+      "p95_ms": 8.772,
+      "max_ms": 9.146
+    },
+    "100": {
+      "mean_ms": 15.052,
+      "median_ms": 15.033,
+      "p95_ms": 17.871,
+      "max_ms": 19.302
+    },
+    "500": {
+      "mean_ms": 43.184,
+      "median_ms": 42.587,
+      "p95_ms": 51.501,
+      "max_ms": 63.506
+    },
+    "1000": {
+      "mean_ms": 46.942,
+      "median_ms": 31.455,
+      "p95_ms": 102.505,
+      "max_ms": 112.929
+    }
+  },
+  "performance_rnf07_o1_operations": {
+    "10": {
+      "honey_trap_ms": 8.532,
+      "phase1_revoke_ms": 3.23,
+      "phase2a_shred_dek_ms": 2.628
+    },
+    "100": {
+      "honey_trap_ms": 10.308,
+      "phase1_revoke_ms": 4.672,
+      "phase2a_shred_dek_ms": 8.274
+    },
+    "500": {
+      "honey_trap_ms": 11.747,
+      "phase1_revoke_ms": 11.888,
+      "phase2a_shred_dek_ms": 6.891
+    },
+    "1000": {
+      "honey_trap_ms": 5.191,
+      "phase1_revoke_ms": 6.005,
+      "phase2a_shred_dek_ms": 4.212
+    }
+  },
+  "sanitization_rf13_vacuum": {
+    "records_purged": 1000,
+    "size_before_bytes": 274432,
+    "size_after_bytes": 131072,
+    "reduction_percent": 52.24,
+    "vacuum_duration_ms": 29.271
+  },
+  "memory_rnf08": {
+    "tracemalloc_current_mb": 0.098,
+    "tracemalloc_peak_mb": 1.181,
+    "threshold_mb": 250.0
+  },
+  "security_validation": {
+    "adversarial_total": 7,
+    "adversarial_intercepted": 7,
+    "interception_rate_percent": 100.0,
+    "aead_bitflip_caught": true,
+    "forensic_zero_leakage_passed": true,
+    "scenarios": [
+      {
+        "id": "Lateral-1",
+        "expected": "DENIED",
+        "actual": "DENIED",
+        "latency_ms": 5.066,
+        "passed": true
+      },
+      {
+        "id": "Lateral-2",
+        "expected": "DENIED",
+        "actual": "DENIED",
+        "latency_ms": 4.548,
+        "passed": true
+      },
+      {
+        "id": "SQLi-1",
+        "expected": "DENIED",
+        "actual": "DENIED",
+        "latency_ms": 4.135,
+        "passed": true
+      },
+      {
+        "id": "SQLi-2",
+        "expected": "DENIED",
+        "actual": "DENIED",
+        "latency_ms": 4.883,
+        "passed": true
+      },
+      {
+        "id": "SQLi-3",
+        "expected": "DENIED",
+        "actual": "DENIED",
+        "latency_ms": 4.198,
+        "passed": true
+      },
+      {
+        "id": "Honey-1",
+        "expected": "HONEY_TRIGGERED",
+        "actual": "HONEY_TRIGGERED",
+        "latency_ms": 5.709,
+        "passed": true
+      },
+      {
+        "id": "Honey-2",
+        "expected": "HONEY_TRIGGERED",
+        "actual": "HONEY_TRIGGERED",
+        "latency_ms": 5.022,
+        "passed": true
+      }
+    ]
+  }
+}
