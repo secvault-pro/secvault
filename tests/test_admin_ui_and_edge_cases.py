@@ -243,8 +243,11 @@ def test_streamlit_dashboard_headless_rendering(tmp_path: Path, monkeypatch: pyt
             if "Master Password" in label:
                 return "UiPass#2026"
             if "Prompt" in label:
-                return value or "Consulta Dati_Clinici"
+                return self.session_state.get(kw.get("key"), "Consulta Dati_Clinici")
             return value
+
+        def empty(self):
+            return _DummyCtxMgr()
 
         def text_area(self, *a, **kw):
             return '{"voce":"da_ui"}'
@@ -269,6 +272,7 @@ def test_streamlit_dashboard_headless_rendering(tmp_path: Path, monkeypatch: pyt
             }
 
     fake_st = _FakeStreamlit("streamlit")
+    fake_st.session_state = {}
     monkeypatch.setitem(sys.modules, "streamlit", fake_st)
 
     dash.render_admin_console()

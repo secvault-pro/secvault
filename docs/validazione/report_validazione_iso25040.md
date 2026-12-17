@@ -43,24 +43,24 @@ La validazione è strutturata su 4 livelli complementari automatizzati:
 1. **Analisi statica e SAST:** `ruff check secvault tests scripts` (regole `E, F, W, I, B, UP, S`) e `bandit -r secvault -ll -ii`.
 2. **Unit & Component Testing** (`tests/test_unit_crypto.py`, `tests/test_unit_repository_and_shredding.py`): verifica isolata di `CryptoManager`, sostituibilità `CipherStrategy`, sovrascrittura `0x00` su `bytearray`, pragma SQLite, rollback ACID e macchina a stati del *Two-Phase Crypto-Shredding*.
 3. **Security, Penetration & Forensic Testing** (`tests/test_security_and_forensics.py`, `tests/test_admin_ui_and_edge_cases.py`): immutabilità `SessionContext`, rotazione obbligatoria `IV`, 6 vettori *SQL Injection* su `nome_sezione` e `query`, *bit-flipping* e *splicing* offline su SQLite, innesco *Honey-Section* e scansione binaria raw post-cancellazione.
-4. **System & Performance Benchmarking** (`tests/test_system_llm_audit_and_perf.py`, `scripts/run_iso25040_validation.py`): test end-to-end `OllamaClient` (sia con trasporto HTTP JSON `/api/chat` sia in modalità avversaria deterministica offline), rendering headless di `StreamlitDashboard`, export CSV/JSON e misure temporali/memoria su 10, 100, 500 e 1.000 record cifrati con `600.000` iterazioni PBKDF2 attive.
+4. **System, UI End-to-End & Performance Benchmarking** (`tests/test_system_llm_audit_and_perf.py`, `tests/test_streamlit_apptest.py`, `scripts/run_iso25040_validation.py`): test end-to-end `OllamaClient` (sia con trasporto HTTP JSON `/api/chat` sia in modalità avversaria deterministica offline), collaudo completo dell'applicazione `Streamlit` con `AppTest` (`secvault/ui/app.py` e `StreamlitDashboard`), export CSV/JSON e misure temporali/memoria su 10, 100, 500 e 1.000 record cifrati con `600.000` iterazioni PBKDF2 attive.
 
 ---
 
 ## Attività 4 — Eseguire la Valutazione (*Execute the Evaluation*)
 
 ### 4.1 Esito Suite Automatizzata e Copertura del Codice
-- **Test eseguiti:** `24 passed, 0 failed` in `9,58 s`.
-- **Analisi Statica (`Ruff`):** `All checks passed!` (`0` errori su 28 file).
-- **SAST (`Bandit`):** `2.193` righe analizzate — `0` vulnerabilità (`High: 0`, `Medium: 0`, `Low: 0`).
-- **Copertura complessiva (`pytest-cov`):** **`91,53%`** (`1.133` statement totali, `96` non coperti):
+- **Test eseguiti:** `25 passed, 0 failed` in `9,29 s`.
+- **Analisi Statica (`Ruff`):** `All checks passed!` (`0` errori su 29 file).
+- **SAST (`Bandit`):** `2.201` righe analizzate — `0` vulnerabilità (`High: 0`, `Medium: 0`, `Low: 0`).
+- **Copertura complessiva (`pytest-cov`):** **`92,63%`** (`1.139` statement totali, `84` non coperti):
   - `secvault/common/` (`models.py`, `exceptions.py`, `admin.py`, `__init__.py`): **`100%`**
   - `secvault/audit/` (`logger.py`): **`98%`**
   - `secvault/proxy/` (`context.py` **`98%`**, `gateway.py` **`94%`**)
   - `secvault/repository/` (`storage.py`): **`94%`**
   - `secvault/crypto/` (`manager.py` **`91%`**, `strategy.py` **`90%`**)
-  - `secvault/ui/` (`dashboard.py`): **`84%`**
-  - `secvault/llm/` (`ollama_client.py`): **`78%`** (le sole righe non coperte riguardano il socket di rete live verso `127.0.0.1:11434`, assente sull'host di test e verificato tramite iniezione del trasporto HTTP).
+  - `secvault/ui/` (`dashboard.py`): **`87%`**
+  - `secvault/llm/` (`ollama_client.py`): **`84%`** (le righe residue riguardano esclusivamente rami di fallback socket di rete live verso `127.0.0.1:11434`, assente sull'host di test e verificato tramite iniezione del trasporto HTTP).
 
 ### 4.2 Misure Prestazionali e di Risorse Reali (`benchmark_metrics.json`)
 
