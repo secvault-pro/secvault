@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secvault"
+version = "1.0.0"
+description = "SecVault: Motore di Memorizzazione a Sezioni Crittografate e Gateway di Sicurezza Zero-Trust"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [
+  { name = "Ignazio Tomasicchio" },
+  { name = "Francesco Muolo", email = "fr.muolo@gmail.com" }
+]
+dependencies = [
+  "cryptography>=42.0.0",
+  "streamlit>=1.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-cov>=5.0.0",
+  "ruff>=0.5.0",
+  "bandit>=1.7.8",
+  "python-pptx>=0.6.23",
+]
+
+[tool.setuptools.packages.find]
+include = ["secvault*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+
+[tool.coverage.run]
+source = ["secvault"]
+omit = ["secvault/ui/app.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[tool.ruff]
+line-length = 105
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S310"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S608"]
+"scripts/**" = ["E501", "S105", "S106", "S603", "S607"]
