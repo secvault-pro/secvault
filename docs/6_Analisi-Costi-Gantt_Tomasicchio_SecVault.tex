@@ -1,0 +1,684 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{parskip}
+\setlength{\parskip}{0.34em}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{icomma}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage{pgfgantt}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{accent}{HTML}{C8792A}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=navy,
+  citecolor=navy,
+  pdftitle={SecVault: Pianificazione di Progetto e Analisi dei Costi},
+  pdfauthor={Ignazio Tomasicchio, Francesco Muolo}
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.3em}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Stili del diagramma di Gantt
+\ganttset{
+  completata/.style={bar/.append style={fill=black!28, draw=black!50}},
+  incorso/.style={bar/.append style={fill=accent!75, draw=accent!80!black}}
+}
+
+\begin{document}
+
+% --- FRONTESPIZIO ---
+\begin{center}
+  {\large \textsc{Politecnico di Bari}}\\[0.4em]
+  {\normalsize Corso di Laurea Triennale in Ingegneria Informatica e dell'Automazione}\\[0.2em]
+  {\normalsize Insegnamento di Ingegneria del Software --- Topic: Cybersecurity}\\[1.6em]
+
+  {\LARGE \bfseries SecVault: Pianificazione e Analisi dei Costi}\\[0.6em]
+  {\large \itshape Diagramma di Gantt, Distribuzione del Lavoro e Stima dei Costi}\\[1.4em]
+
+  {\normalsize \textbf{Ignazio Tomasicchio} \quad \textbf{Francesco Muolo}}\\[0.5em]
+  {\small Anno Accademico 2026/2027}\\[0.25em]
+  {\small Data di Consegna: 29 Novembre 2026}
+\end{center}
+
+\vspace{0.6em}
+\hrule
+\vspace{1.2em}
+
+% --- SOMMARIO ---
+\begin{abstract}
+\noindent
+Dopo lo \emph{Stato dell'Arte} e la \emph{Specifica dei Requisiti Software (SRS)}, questo terzo documento riporta la \textbf{pianificazione temporale} e l'\textbf{analisi dei costi} del progetto \textbf{SecVault}. Il lavoro complessivo è stato scomposto in una \emph{Work Breakdown Structure} (WBS) e distribuito su 13 settimane, dal 5 ottobre al 31 dicembre 2026, attraverso un \textbf{diagramma di Gantt} che distingue le attività già concluse da quelle ancora da svolgere fino alla chiusura del progetto.
+
+Per la stima dei costi abbiamo scelto modelli adatti a un progetto piccolo, appena uscito dalla fase dei requisiti: la dimensione funzionale è misurata con i \textbf{Function Point} (IFPUG) a partire dai requisiti della SRS e convertita in righe di codice, mentre l'effort è stimato con il modello \textbf{COCOMO II Early Design}. I risultati sono confrontati con una \textbf{stima bottom-up} costruita sulla WBS e sulle ore effettivamente disponibili per i due componenti del gruppo. Il documento si chiude con la valorizzazione economica del progetto e con l'analisi dei rischi (matrice SWOT e registro dei rischi), come anticipato nella Sezione~5.3 dello Stato dell'Arte.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\vspace{1em}
+\hrule
+\newpage
+
+% =============================================================================
+\section{Introduzione e Ipotesi di Pianificazione}
+% =============================================================================
+
+\subsection{Scopo del Documento}
+Il documento definisce \emph{quando} e \emph{da chi} verranno svolte le attività necessarie a realizzare SecVault e \emph{quanto} costa realizzarlo. Le attività derivano direttamente dalle consegne precedenti: le fasi elencate nella Sezione~5.3 dello Stato dell'Arte~\cite{sda} e i 19 requisiti implementabili della SRS~\cite{srs} (\texttt{RF-01}--\texttt{RF-19}; i due requisiti \emph{Won't have} \texttt{RF-20} e \texttt{RF-21} sono esclusi dalla pianificazione).
+
+\subsection{Ipotesi di Lavoro}
+La pianificazione si basa sulle seguenti ipotesi:
+\begin{itemize}
+  \item \textbf{Orizzonte temporale}: 13 settimane, dalla settimana S1 (5--11 ottobre) alla settimana S13 (28--31 dicembre 2026), data di chiusura del progetto. Le attività ancora da svolgere si concentrano nei due mesi di novembre e dicembre.
+  \item \textbf{Risorse}: due componenti (Ignazio Tomasicchio, \emph{IT}, e Francesco Muolo, \emph{FM}) impegnati a tempo parziale, in parallelo alle altre attività didattiche. Abbiamo assunto un impegno medio di circa 11 ore settimanali a testa, con un picco di 18--20 ore nelle settimane centrali dell'implementazione.
+  \item \textbf{Calendario}: si tiene conto della festività dell'8 dicembre e della pausa natalizia (24--26 dicembre), durante le quali non sono previste attività.
+  \item \textbf{Ciclo di vita}: le fasi documentali (Stato dell'Arte, requisiti, pianificazione) seguono la sequenza imposta dalle consegne del corso; progettazione e sviluppo seguono invece un \textbf{modello incrementale} con tre incrementi, ciascuno integrato su GitHub tramite Pull Request e verificato dalla pipeline di CI.
+  \item \textbf{Ore a consuntivo}: per le settimane già trascorse (S1--S7) le ore riportate sono una ricostruzione a posteriori e vanno considerate indicative; per le settimane successive sono una stima.
+\end{itemize}
+
+% =============================================================================
+\section{Work Breakdown Structure e Divisione dei Compiti}
+% =============================================================================
+
+\subsection{Scomposizione delle Attività}
+La Tabella~\ref{tab:wbs} riporta la WBS del progetto. Ogni attività ha un identificativo, l'intervallo di settimane in cui si svolge e le ore stimate per ciascun componente. L'attività \texttt{T0} raccoglie le riunioni settimanali di coordinamento (circa un'ora a testa per settimana).
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l Y c r r r @{}}
+\toprule
+\textbf{ID} & \textbf{Attività} & \textbf{Settimane} & \textbf{IT [h]} & \textbf{FM [h]} & \textbf{Tot. [h]} \\
+\midrule
+T0   & Coordinamento e riunioni settimanali & S1--S13 & 13 & 13 & 26 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F1 -- Avvio e Stato dell'Arte}} \\
+T1.1 & Scelta del tema, organizzazione del gruppo e degli strumenti & S1 & 4 & 4 & 8 \\
+T2.1 & Ricerca bibliografica, standard NIST e analisi della concorrenza & S2--S4 & 14 & 14 & 28 \\
+T2.2 & Stesura e revisione dello Stato dell'Arte & S4--S6 & 12 & 10 & 22 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F2 -- Requisiti e pianificazione}} \\
+T3.1 & Analisi e specifica dei requisiti (SRS) & S6--S7 & 12 & 12 & 24 \\
+T4.1 & WBS, diagramma di Gantt e stima dei costi & S8 & 8 & 8 & 16 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F3 -- Progettazione UML}} \\
+T5.1 & Diagramma dei casi d'uso e scenari & S8--S9 & 5 & 3 & 8 \\
+T5.2 & Diagramma delle classi e applicazione dei design pattern & S9--S10 & 6 & 6 & 12 \\
+T5.3 & Diagrammi di sequenza e di attività & S10 & 3 & 5 & 8 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F4 -- Implementazione incrementale}} \\
+T6.1 & Setup dell'ambiente, del repository e della pipeline CI & S9 & 2 & 4 & 6 \\
+T6.2 & Incremento 1: \texttt{CryptoManager}, \texttt{CipherStrategy}, \texttt{StorageRepository} & S9--S10 & 16 & 12 & 28 \\
+T6.3 & Incremento 2: \texttt{ProtectionProxy}, \texttt{SessionContext}, Honey-Sections, Crypto-Shredding & S10--S11 & 12 & 14 & 26 \\
+T6.4 & Incremento 3: \texttt{AuditLogger} (Observer), \texttt{OllamaClient}, dashboard Streamlit & S11--S12 & 10 & 14 & 24 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F5 -- Verifica e collaudo}} \\
+T7.1 & Unit test incrementali e misura della copertura (\texttt{pytest-cov}) & S10--S13 & 8 & 8 & 16 \\
+T7.2 & Test di sicurezza, test forense e benchmark prestazionali & S12--S13 & 6 & 6 & 12 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{F6 -- Chiusura}} \\
+T8.1 & Relazione finale e manuale d'uso & S12--S13 & 6 & 6 & 12 \\
+T8.2 & Preparazione della demo e della presentazione & S13 & 3 & 3 & 6 \\
+\midrule
+     & \textbf{Totale} & & \textbf{140} & \textbf{142} & \textbf{282} \\
+\bottomrule
+\end{tabularx}
+\caption{Work Breakdown Structure del progetto SecVault con ripartizione delle ore stimate.}
+\label{tab:wbs}
+\end{table}
+\FloatBarrier
+
+\subsection{Matrice di Divisione dei Compiti}
+Le fasi documentali sono state svolte insieme, dividendo le sezioni da scrivere e rileggendo a turno il lavoro dell'altro. Per l'implementazione abbiamo invece assegnato a ciascun componente la responsabilità di alcuni moduli dell'architettura (gli stessi della matrice di tracciabilità della SRS), lasciando all'altro il ruolo di revisore delle Pull Request. In questo modo entrambi conoscono tutto il codice e si riduce il rischio legato all'assenza temporanea di uno dei due.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} >{\ttfamily}l Y c c @{}}
+\toprule
+\normalfont\textbf{Componente / Area} & \textbf{Contenuto principale} & \textbf{Responsabile} & \textbf{Revisore} \\
+\midrule
+CryptoManager       & Derivazione KEK, gestione DEK, AES-256-GCM, azzeramento chiavi in RAM & IT & FM \\
+StorageRepository   & Schema SQLite, transazioni, \texttt{secure\_delete} e \texttt{VACUUM} & FM & IT \\
+ProtectionProxy     & \texttt{SessionContext}, controllo permessi, Honey-Sections & IT & FM \\
+AuditLogger         & Audit Log, pattern Observer, esportazione CSV/JSON & FM & IT \\
+OllamaClient        & Integrazione con Ollama e scenari di Prompt Injection & IT & FM \\
+StreamlitDashboard  & Console di amministrazione e AI Playground & FM & IT \\
+\normalfont CI e test & Pipeline GitHub Actions, suite \texttt{pytest}, benchmark & FM & IT \\
+\normalfont Documentazione & Deliverable del corso, relazione finale, demo & IT e FM & --- \\
+\bottomrule
+\end{tabularx}
+\caption{Divisione dei compiti tra i componenti del gruppo (IT = Tomasicchio, FM = Muolo).}
+\label{tab:raci}
+\end{table}
+\FloatBarrier
+
+% =============================================================================
+\newpage
+\section{Diagramma di Gantt e Distribuzione del Lavoro}
+% =============================================================================
+
+\subsection{Diagramma di Gantt}
+La Figura~\ref{fig:gantt} riporta il diagramma di Gantt dell'intero progetto. Le barre grigie indicano le attività già concluse, quella arancione l'attività in corso alla data di consegna di questo documento, le barre blu le attività pianificate fino al 31 dicembre. I rombi indicano le milestone.
+
+\begin{figure}[!ht]
+\centering
+\begin{ganttchart}[
+    hgrid style/.style={draw=black!10},
+    hgrid,
+    vgrid={*1{draw=black!15}},
+    x unit=0.74cm,
+    y unit title=0.46cm,
+    y unit chart=0.43cm,
+    title height=1,
+    title/.append style={draw=black!30, fill=navy!8},
+    title label font=\scriptsize\bfseries,
+    bar height=0.55,
+    bar top shift=0.225,
+    bar/.append style={fill=navy!65, draw=navy!85},
+    bar label font=\scriptsize,
+    group height=0.3,
+    group top shift=0.35,
+    group/.append style={fill=navy, draw=navy},
+    group label font=\scriptsize\bfseries,
+    milestone height=0.6,
+    milestone top shift=0.2,
+    milestone/.append style={fill=accent, draw=accent!70!black},
+    milestone label font=\scriptsize\itshape,
+  ]{1}{13}
+  \gantttitle{Ottobre}{4} \gantttitle{Novembre}{4} \gantttitle{Dicembre}{5} \\
+  \gantttitle{S1}{1} \gantttitle{S2}{1} \gantttitle{S3}{1} \gantttitle{S4}{1}
+  \gantttitle{S5}{1} \gantttitle{S6}{1} \gantttitle{S7}{1} \gantttitle{S8}{1}
+  \gantttitle{S9}{1} \gantttitle{S10}{1} \gantttitle{S11}{1} \gantttitle{S12}{1} \gantttitle{S13}{1} \\
+  \gantttitle[title label font=\tiny]{5/10}{1} \gantttitle[title label font=\tiny]{12/10}{1}
+  \gantttitle[title label font=\tiny]{19/10}{1} \gantttitle[title label font=\tiny]{26/10}{1}
+  \gantttitle[title label font=\tiny]{2/11}{1} \gantttitle[title label font=\tiny]{9/11}{1}
+  \gantttitle[title label font=\tiny]{16/11}{1} \gantttitle[title label font=\tiny]{23/11}{1}
+  \gantttitle[title label font=\tiny]{30/11}{1} \gantttitle[title label font=\tiny]{7/12}{1}
+  \gantttitle[title label font=\tiny]{14/12}{1} \gantttitle[title label font=\tiny]{21/12}{1}
+  \gantttitle[title label font=\tiny]{28/12}{1} \\
+  \ganttgroup{F1 Avvio e Stato dell'Arte}{1}{6} \\
+  \ganttbar[completata]{T1.1 Avvio e organizzazione}{1}{1} \\
+  \ganttbar[completata]{T2.1 Ricerca e analisi concorrenza}{2}{4} \\
+  \ganttbar[completata]{T2.2 Stesura Stato dell'Arte}{4}{6} \\
+  \ganttmilestone{M1 Consegna Stato dell'Arte (10/11)}{6} \\
+  \ganttgroup{F2 Requisiti e pianificazione}{6}{8} \\
+  \ganttbar[completata]{T3.1 Specifica dei requisiti}{6}{7} \\
+  \ganttmilestone{M2 Consegna SRS (18/11)}{7} \\
+  \ganttbar[incorso]{T4.1 WBS, Gantt e costi}{8}{8} \\
+  \ganttmilestone{M3 Consegna Gantt e costi (29/11)}{8} \\
+  \ganttgroup{F3 Progettazione UML}{8}{10} \\
+  \ganttbar{T5.1 Casi d'uso e scenari}{8}{9} \\
+  \ganttbar{T5.2 Diagramma delle classi}{9}{10} \\
+  \ganttbar{T5.3 Sequenza e attività}{10}{10} \\
+  \ganttmilestone{M4 Baseline UML (13/12)}{10} \\
+  \ganttgroup{F4 Implementazione}{9}{12} \\
+  \ganttbar{T6.1 Setup ambiente e CI}{9}{9} \\
+  \ganttbar{T6.2 Inc. 1: crittografia e persistenza}{9}{10} \\
+  \ganttbar{T6.3 Inc. 2: Proxy e Crypto-Shredding}{10}{11} \\
+  \ganttbar{T6.4 Inc. 3: audit, Ollama, dashboard}{11}{12} \\
+  \ganttmilestone{M5 Feature freeze (23/12)}{12} \\
+  \ganttgroup{F5 Verifica e collaudo}{10}{13} \\
+  \ganttbar{T7.1 Unit test e coverage}{10}{13} \\
+  \ganttbar{T7.2 Test di sicurezza e benchmark}{12}{13} \\
+  \ganttgroup{F6 Chiusura}{12}{13} \\
+  \ganttbar{T8.1 Relazione finale e manuale}{12}{13} \\
+  \ganttbar{T8.2 Demo e presentazione}{13}{13} \\
+  \ganttmilestone{M6 Chiusura progetto (31/12)}{13} \\
+  \ganttbar[bar/.append style={fill=navy!25, draw=navy!45}]{T0 Coordinamento settimanale}{1}{13}
+  \ganttvrule[vrule/.style={dashed, black!60, thick}, vrule label font=\tiny]{29/11}{8}
+\end{ganttchart}
+\caption{Diagramma di Gantt del progetto SecVault (S = settimana; in grigio le attività concluse, in arancione l'attività in corso, in blu le attività pianificate; linea tratteggiata: 29/11).}
+\label{fig:gantt}
+\end{figure}
+\FloatBarrier
+
+\subsection{Distribuzione del Lavoro nelle Settimane}
+La Figura~\ref{fig:carico} mostra le ore stimate per ciascuna settimana, divise tra i due componenti. Il carico non è uniforme e segue l'andamento delle fasi:
+\begin{itemize}
+  \item \textbf{Ottobre (S1--S4)}: avvio del progetto, scelta del tema e ricerca bibliografica sugli standard NIST, sul GDPR e sulle soluzioni concorrenti. Il carico è basso (10--16 ore di gruppo a settimana) perché il lavoro consiste soprattutto in lettura e confronto delle fonti.
+  \item \textbf{Novembre (S5--S8)}: stesura e consegna dello Stato dell'Arte, specifica dei requisiti (consegnata il 18 novembre) e pianificazione. Nella settimana S8 inizia anche la progettazione UML con il diagramma dei casi d'uso, che deriva direttamente dagli attori e dai requisiti della SRS.
+  \item \textbf{Dicembre (S9--S13)}: è il periodo più impegnativo. Lo sviluppo procede per tre incrementi: prima il nucleo crittografico e la persistenza, su cui si appoggia tutto il resto; poi il Protection Proxy con Honey-Sections e Crypto-Shredding; infine audit, banco di collaudo con Ollama e dashboard. Il picco è nelle settimane S10 e S11 (36 ore di gruppo, circa 18 a testa). I test unitari accompagnano gli incrementi a partire da S10, mentre i test di sicurezza, il test forense e i benchmark sul vincolo dei 50\,ms (\texttt{RNF-06}) sono concentrati in S12--S13, a funzionalità complete. La settimana S12 è leggermente più scarica per la pausa natalizia; S13 è dedicata alla chiusura.
+\end{itemize}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar stacked,
+    width=\textwidth,
+    height=5.4cm,
+    bar width=0.46cm,
+    ymin=0, ymax=40,
+    ytick={0,10,20,30,40},
+    ylabel={Ore di lavoro},
+    xtick={1,2,3,4,5,6,7,8,9,10,11,12,13},
+    xticklabels={S1,S2,S3,S4,S5,S6,S7,S8,S9,S10,S11,S12,S13},
+    enlarge x limits=0.05,
+    ymajorgrids,
+    grid style={draw=black!10},
+    tick label style={font=\scriptsize},
+    label style={font=\small},
+    legend style={at={(0.02,0.97)}, anchor=north west, font=\scriptsize, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+    legend cell align=left,
+  ]
+  \addplot[fill=navy!70, draw=navy] coordinates {(1,5.0) (2,6.0) (3,6.0) (4,8.3) (5,6.5) (6,9.3) (7,8.0) (8,12.8) (9,15.1) (10,18.0) (11,16.5) (12,13.7) (13,15.0)};
+  \addlegendentry{I. Tomasicchio (140 h)}
+  \addplot[fill=accent!70, draw=accent!80!black] coordinates {(1,5.0) (2,6.0) (3,6.0) (4,7.7) (5,5.5) (6,8.7) (7,8.0) (8,11.2) (9,14.9) (10,18.0) (11,19.5) (12,16.3) (13,15.0)};
+  \addlegendentry{F. Muolo (142 h)}
+  \draw[dashed, black!60] (axis cs:8.5,0) -- (axis cs:8.5,40);
+  \node[font=\scriptsize, black!70, anchor=south west] at (axis cs:8.55,33.5) {29/11};
+\end{axis}
+\end{tikzpicture}
+\caption{Distribuzione settimanale delle ore stimate per componente (la linea tratteggiata indica la data di consegna di questo documento).}
+\label{fig:carico}
+\end{figure}
+
+La Tabella~\ref{tab:fasi} riassume la ripartizione delle 282 ore per macro-fase. Circa un terzo dell'impegno è assorbito dalle attività di analisi e documentazione richieste dal corso, mentre progettazione, implementazione e test ne occupano circa la metà.
+
+\begin{table}[!ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{} l l r r @{}}
+\toprule
+\textbf{Macro-fase} & \textbf{Attività} & \textbf{Ore} & \textbf{Quota} \\
+\midrule
+Coordinamento                      & T0          & 26  & 9,2\% \\
+Avvio, analisi e pianificazione    & T1.1--T4.1  & 98  & 34,8\% \\
+Progettazione UML                  & T5.1--T5.3  & 28  & 9,9\% \\
+Implementazione                    & T6.1--T6.4  & 84  & 29,8\% \\
+Verifica e collaudo                & T7.1--T7.2  & 28  & 9,9\% \\
+Chiusura                           & T8.1--T8.2  & 18  & 6,4\% \\
+\midrule
+\textbf{Totale}                    &             & \textbf{282} & \textbf{100,0\%} \\
+\bottomrule
+\end{tabular}
+\caption{Ripartizione dell'effort stimato per macro-fase.}
+\label{tab:fasi}
+\end{table}
+\FloatBarrier
+
+\subsection{Milestone e Dipendenze}
+Le milestone del progetto sono riportate nella Tabella~\ref{tab:milestone}. Le prime tre coincidono con le consegne del corso; le altre sono punti di controllo interni che ci siamo dati per non arrivare a fine dicembre con lavoro arretrato.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l l l Y @{}}
+\toprule
+\textbf{ID} & \textbf{Milestone} & \textbf{Data} & \textbf{Criterio di completamento} \\
+\midrule
+M1 & Consegna Stato dell'Arte    & 10/11/2026 & Documento consegnato (raggiunta) \\
+M2 & Consegna SRS                & 18/11/2026 & 21 RF e 14 RNF con priorità MoSCoW e RTM (raggiunta) \\
+M3 & Consegna Gantt e costi      & 29/11/2026 & Presente documento \\
+M4 & Baseline UML                & 13/12/2026 & Diagrammi dei casi d'uso, delle classi, di sequenza e di attività approvati da entrambi \\
+M5 & Feature freeze              & 23/12/2026 & Requisiti \emph{Must} e \emph{Should} implementati, pipeline CI senza errori \\
+M6 & Chiusura del progetto       & 31/12/2026 & Test di sicurezza superati, coverage $\geq 80\%$, relazione finale e demo pronte \\
+\bottomrule
+\end{tabularx}
+\caption{Milestone del progetto.}
+\label{tab:milestone}
+\end{table}
+
+Il \textbf{percorso critico} passa per SRS $\rightarrow$ diagramma delle classi $\rightarrow$ Incremento~1 $\rightarrow$ Incremento~2 $\rightarrow$ Incremento~3 $\rightarrow$ test di sicurezza $\rightarrow$ chiusura. L'Incremento~1 è il punto più delicato: \texttt{ProtectionProxy}, Crypto-Shredding e Audit Log dipendono tutti dal \texttt{CryptoManager} e dallo \texttt{StorageRepository}, quindi un ritardo su questi due moduli si propaga all'intero mese di dicembre. Per questo l'Incremento~1 è stato anticipato a S9, in parziale sovrapposizione con la progettazione delle classi, e la settimana S13 contiene un margine utilizzabile come riserva.
+
+% =============================================================================
+\section{Analisi dei Costi}
+% =============================================================================
+
+\subsection{Scelta dei Modelli di Stima}
+Abbiamo valutato i modelli visti a lezione in base allo stato del progetto: i requisiti sono definiti e tracciati, mentre l'architettura di dettaglio e il codice non esistono ancora. Ne derivano le scelte seguenti:
+\begin{itemize}
+  \item \textbf{Function Point (IFPUG)}~\cite{albrecht1979,ifpug} per la \textbf{dimensione}: si calcolano a partire dalle funzionalità visibili all'utente, quindi possono essere ricavati direttamente dalla SRS senza dover ipotizzare a priori il numero di righe di codice.
+  \item \textbf{COCOMO II, modello Early Design}~\cite{boehm2000,cocomo2manual} per \textbf{effort e durata}: è il sotto-modello pensato per le fasi iniziali del progetto, quando sono noti i requisiti ma non l'architettura; utilizza sette moltiplicatori di costo invece dei diciassette del modello Post-Architecture, richiedendo informazioni che a questo punto siamo effettivamente in grado di valutare. Gli abbiamo preferito \emph{Early Design} rispetto ad \emph{Application Composition} perché SecVault non è una semplice interfaccia di schermate e report, ma ruota attorno a una logica crittografica e di sicurezza già dettagliata nella SRS.
+  \item \textbf{Stima bottom-up} sulla WBS per avere un riferimento basato sulle ore realmente disponibili per il gruppo, da confrontare con il risultato del modello parametrico.
+\end{itemize}
+Come ulteriore verifica abbiamo calcolato anche il modello COCOMO~81 di base~\cite{boehm1981} in modalità \emph{organic}.
+
+\subsection{Stima della Dimensione con i Function Point}
+Il conteggio è stato svolto sui requisiti funzionali della SRS considerando come confine dell'applicazione il motore SecVault con la sua dashboard. Ollama è esterno al confine, ma non è stato contato come \emph{External Interface File} perché scambia con SecVault solo richieste e risposte transitorie, senza esporre archivi logici. La complessità di ogni funzione è stata assegnata con le matrici IFPUG in base al numero di \emph{File Type Referenced} (FTR) e \emph{Data Element Type} (DET). La creazione delle Honey-Sections è stata accorpata alla creazione delle sezioni, perché differisce solo per il valore del flag \texttt{is\_honey}.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} l Y c c r @{}}
+\toprule
+\textbf{Tipo} & \textbf{Funzioni individuate (riferimento SRS)} & \textbf{N.} & \textbf{Compl.} & \textbf{FP} \\
+\midrule
+ILF & Configurazione del vault (RF-01, RF-19); catalogo delle sezioni (RF-03, RF-10--RF-13); record cifrati (RF-05--RF-07); profili di sessione (RF-04); Audit Log (RF-14, RF-18) & 5 & Bassa & 35 \\
+EIF & Nessuno & 0 & --- & 0 \\
+\midrule
+EI  & Inizializzazione, sblocco e blocco del vault (RF-01, RF-02); revoca e ripristino di una sezione (RF-11); cancellazione di un record (RF-06); distruzione della DEK (RF-12); bonifica fisica (RF-13) & 8 & Bassa & 24 \\
+EI  & Creazione di una sezione (RF-03, RF-10); gestione dei permessi di sessione (RF-04); inserimento e aggiornamento di un record (RF-05, RF-06); rotazione della Master Password (RF-19) & 5 & Media & 20 \\
+\midrule
+EO  & Risposta del Protection Proxy con dati decifrati e verifica dei permessi (RF-08, RF-09) & 1 & Alta & 7 \\
+EO  & Esito della sessione di collaudo con l'agente LLM (RF-16) & 1 & Media & 5 \\
+EO  & Notifica in tempo reale degli eventi (RF-15); esportazione dell'Audit Log (RF-18) & 2 & Bassa & 8 \\
+\midrule
+EQ  & Consultazione dell'Audit Log (RF-14, RF-17); elenco delle sezioni e del loro stato (RF-17); stato del vault e della sessione (RF-02, RF-04) & 3 & Bassa & 9 \\
+\midrule
+    & \textbf{Unadjusted Function Point (UFP)} & & & \textbf{108} \\
+\bottomrule
+\end{tabularx}
+\caption{Conteggio dei Function Point non pesati a partire dai requisiti della SRS.}
+\label{tab:fp}
+\end{table}
+
+Si ottengono \textbf{108 UFP} (Tabella~\ref{tab:fp}). Non abbiamo applicato il fattore di aggiustamento (VAF) perché COCOMO II utilizza direttamente i Function Point non pesati.
+
+Per convertire gli UFP in righe di codice serve un fattore dipendente dal linguaggio. Le tabelle di COCOMO II non riportano un valore consolidato per Python e in letteratura i valori indicati per i linguaggi di scripting ad alto livello variano molto (indicativamente tra 20 e 50 SLOC per FP). Abbiamo adottato un valore di \textbf{25 SLOC/FP}, tenendo conto che gran parte della logica di basso livello è fornita da librerie esterne (\texttt{cryptography}, \texttt{sqlite3}, \texttt{streamlit}):
+\[
+\text{Size} = 108 \times 25 = 2.700 \ \text{SLOC} = 2{,}7 \ \text{KSLOC}
+\]
+Per controllare la plausibilità del fattore abbiamo stimato separatamente la dimensione di ciascun modulo, sulla base della struttura delle classi prevista (Tabella~\ref{tab:sloc}). Il risultato, 2.550 SLOC, si discosta di circa il 6\% dal valore ottenuto con i Function Point. Il codice dei test è escluso dal conteggio, in linea con le regole di COCOMO.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{0.86\textwidth}{@{} >{\ttfamily}l Y r @{}}
+\toprule
+\normalfont\textbf{Modulo} & \textbf{Contenuto} & \textbf{SLOC} \\
+\midrule
+crypto/     & \texttt{CryptoManager}, \texttt{CipherStrategy}, \texttt{AESGCMStrategy}, derivazione KEK & 320 \\
+repository/ & \texttt{StorageRepository}, schema, transazioni, Crypto-Shredding & 450 \\
+proxy/      & \texttt{ProtectionProxy}, \texttt{SessionContext}, Honey-Sections & 330 \\
+audit/      & \texttt{AuditLogger}, Subject/Observer, esportazione & 260 \\
+llm/        & \texttt{OllamaClient}, definizione del tool, scenari di collaudo & 240 \\
+ui/         & Dashboard Streamlit (console e AI Playground) & 700 \\
+common/     & Configurazione, eccezioni, avvio & 250 \\
+\midrule
+\normalfont\textbf{Totale} & & \textbf{2.550} \\
+\bottomrule
+\end{tabularx}
+\caption{Stima della dimensione per moduli (verifica del fattore di conversione).}
+\label{tab:sloc}
+\end{table}
+\FloatBarrier
+
+\subsection{Stima dell'Effort con COCOMO II Early Design}
+Il modello stima l'effort in \emph{persone-mese} (PM, pari a 152 ore di lavoro) e la durata nominale in mesi:
+\[
+PM = A \cdot \text{Size}^{E} \cdot \prod_{i=1}^{7} EM_i, \qquad E = B + 0{,}01 \sum_{j=1}^{5} SF_j
+\]
+\[
+TDEV = C \cdot PM^{F}, \qquad F = D + 0{,}2\,(E - B)
+\]
+con i coefficienti di calibrazione COCOMO II.2000: $A = 2{,}94$, $B = 0{,}91$, $C = 3{,}67$, $D = 0{,}28$. I valori assegnati ai fattori di scala e ai moltiplicatori di costo sono riportati nelle Tabelle~\ref{tab:sf} e~\ref{tab:em}. Per i moltiplicatori compositi abbiamo prima valutato i singoli driver del modello Post-Architecture e poi ricavato il livello Early Design sommandone i punteggi, come previsto dal manuale~\cite{cocomo2manual}.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l l r Y @{}}
+\toprule
+\textbf{Fattore} & \textbf{Livello} & \textbf{Valore} & \textbf{Motivazione} \\
+\midrule
+PREC (precedentedness)      & Basso      & 4,96 & Prima esperienza del gruppo con crittografia applicata e architetture Zero-Trust \\
+FLEX (flessibilità)         & Nominale   & 3,04 & Requisiti definiti da noi, ma vincolati alle consegne e alle scadenze del corso \\
+RESL (risoluzione rischi)   & Nominale   & 4,24 & Architettura e minacce analizzate nello Stato dell'Arte e nella SRS, ma non ancora verificate con un prototipo \\
+TEAM (coesione del team)    & Molto alto & 1,10 & Due componenti con obiettivi comuni e comunicazione continua \\
+PMAT (maturità del processo)& Basso      & 6,24 & Processo non certificato, ma con feature branch, Pull Request e CI \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Somma dei fattori di scala}} & \textbf{19,58} & $E = 0{,}91 + 0{,}01 \cdot 19{,}58 = 1{,}106$ \\
+\bottomrule
+\end{tabularx}
+\caption{Fattori di scala di COCOMO II.}
+\label{tab:sf}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l Y l r @{}}
+\toprule
+\textbf{Moltiplicatore} & \textbf{Valutazione dei driver componenti} & \textbf{Livello} & \textbf{Valore} \\
+\midrule
+RCPX (affidabilità e complessità) & RELY alto (dati riservati), DATA basso (database piccolo), CPLX alto (logica crittografica), DOCU alto (documentazione richiesta dal corso): somma 14 & Alto & 1,33 \\
+RUSE (riusabilità)                & Nessun requisito di riuso oltre il progetto & Nominale & 1,00 \\
+PDIF (difficoltà della piattaforma) & TIME e STOR nominali, PVOL basso (stack Python stabile): somma 8 & Basso & 0,87 \\
+PERS (capacità del personale)     & ACAP basso, PCAP nominale, PCON alto (nessun cambio nel gruppo): somma 9 & Nominale & 1,00 \\
+PREX (esperienza del personale)   & APEX basso, PLEX basso (prima volta con Streamlit e Ollama), LTEX nominale (Python): somma 7 & Basso & 1,12 \\
+FCIL (strumenti e collaborazione) & TOOL alto (GitHub Actions, \texttt{pytest}), SITE alto (stessa città, strumenti online): somma 8 & Alto & 0,87 \\
+SCED (vincoli di calendario)      & Valutato nominale; la compressione è discussa nella Sezione~\ref{sec:confronto} & Nominale & 1,00 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Prodotto dei moltiplicatori (EAF)}} & \textbf{1,127} \\
+\bottomrule
+\end{tabularx}
+\caption{Moltiplicatori di costo del modello Early Design.}
+\label{tab:em}
+\end{table}
+
+Sostituendo i valori:
+\[
+PM = 2{,}94 \cdot 2{,}7^{1{,}106} \cdot 1{,}127 \approx 9{,}9 \ \text{PM} \quad (\approx 1.511 \ \text{ore})
+\]
+\[
+F = 0{,}28 + 0{,}2 \cdot (1{,}106 - 0{,}91) = 0{,}319, \qquad TDEV = 3{,}67 \cdot 9{,}9^{0{,}319} \approx 7{,}6 \ \text{mesi}
+\]
+con un impegno medio di $9{,}9 / 7{,}6 \approx 1{,}3$ persone a tempo pieno.
+
+Poiché il fattore di conversione è la principale fonte di incertezza, abbiamo ripetuto il calcolo con valori diversi (Tabella~\ref{tab:sens}). Per confronto, il modello COCOMO~81 di base in modalità \emph{organic} ($PM = 2{,}4 \cdot \text{KSLOC}^{1{,}05}$) fornisce 6,8 PM e una durata di 5,2 mesi.
+
+\begin{table}[!ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{} l c c r c @{}}
+\toprule
+\textbf{Scenario} & \textbf{KSLOC} & \textbf{Effort [PM]} & \textbf{Ore} & \textbf{TDEV [mesi]} \\
+\midrule
+Ottimistico (20 SLOC/FP)   & 2,16 & 7,8  & 1.181 & 7,1 \\
+Probabile (25 SLOC/FP)     & 2,70 & 9,9  & 1.511 & 7,6 \\
+Pessimistico (35 SLOC/FP)  & 3,78 & 14,4 & 2.192 & 8,6 \\
+\bottomrule
+\end{tabular}
+\caption{Sensibilità della stima COCOMO II al fattore di conversione SLOC/FP.}
+\label{tab:sens}
+\end{table}
+\FloatBarrier
+
+\subsection{Stima Bottom-up}
+La stima bottom-up somma le ore delle attività della WBS (Tabella~\ref{tab:wbs}): \textbf{282 ore}, pari a circa 1,9 PM, cioè circa 140 ore per componente distribuite in 13 settimane. Considerato che la parte di implementazione è quella più incerta, abbiamo aggiunto una \textbf{riserva di contingenza del 15\%}, arrivando a circa \textbf{324 ore}.
+
+\subsection{Confronto tra le Stime}
+\label{sec:confronto}
+La differenza tra il modello parametrico e la stima bottom-up è ampia: COCOMO II prevede circa 1.510 ore, mentre la nostra pianificazione ne prevede 282 (324 con la riserva). Lo scarto era in parte atteso, per diversi motivi:
+\begin{itemize}
+  \item COCOMO II è calibrato su progetti industriali, in cui una persona-mese comprende anche attività che nel nostro caso sono assenti o molto ridotte: gestione della configurazione formale, assicurazione qualità, documentazione per la manutenzione, rilascio e supporto agli utenti.
+  \item Il modello stima il costo di un \emph{prodotto} con le funzionalità della SRS e un livello di affidabilità adatto all'uso reale. Noi realizziamo un \emph{prototipo} dimostrativo, testato sugli scenari previsti dal piano di test ma non pronto per un ambiente di produzione.
+  \item Le parti più complesse (AES-GCM, derivazione della chiave, interfaccia web) sono fornite da librerie mature: il codice che scriviamo è soprattutto codice di integrazione e di controllo.
+  \item La durata nominale di 7,6 mesi è molto superiore ai circa 3 mesi disponibili. Per COCOMO II una compressione del calendario al di sotto del 75\% del valore nominale non è realistica: con le risorse a disposizione non sarebbe possibile realizzare un prodotto industriale con queste caratteristiche entro dicembre.
+\end{itemize}
+Lo scarto, tuttavia, indica anche che la nostra stima è probabilmente ottimistica. Sulle sole fasi di progettazione, implementazione e test (140 ore) la produttività implicita è di circa 19 righe di codice all'ora, un valore alto. Per questo motivo abbiamo deciso di:
+\begin{enumerate}
+  \item usare la stima \textbf{bottom-up come piano di lavoro} e il risultato di COCOMO II come \textbf{valore di riferimento} per il costo di un prodotto equivalente sul mercato;
+  \item sfruttare le priorità MoSCoW della SRS come leva sullo scope: in caso di ritardo i primi requisiti a essere rinviati sono i due \emph{Could have} (\texttt{RF-18}, \texttt{RF-19}) e, se necessario, la bonifica fisica con \texttt{VACUUM} (\texttt{RF-13}, \emph{Should});
+  \item confrontare ogni settimana le ore effettive con quelle pianificate, aggiornando il Gantt se lo scostamento supera il 20\%, e verificare a chiusura del progetto l'accuratezza della stima tramite l'errore relativo $\text{MRE} = |\text{effettivo} - \text{stimato}| / \text{effettivo}$.
+\end{enumerate}
+
+\subsection{Valorizzazione Economica}
+Il progetto non comporta spese reali: tutti gli strumenti usati sono open-source o disponibili con piani gratuiti e i computer sono quelli personali dei componenti. Per dare comunque un valore economico al lavoro abbiamo adottato una tariffa base indicativa di \textbf{25 €/h} per uno sviluppatore junior (circa 3.800 € per persona-mese; in un'azienda strutturata, includendo oneri e costi generali di \emph{overhead}, il costo pieno di un PM è sensibilmente più alto, nell'ordine dei 5.000--6.000 €). La Tabella~\ref{tab:costi} riporta il dettaglio della stima bottom-up.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} Y r r @{}}
+\toprule
+\textbf{Voce di costo} & \textbf{Quantità} & \textbf{Costo} \\
+\midrule
+Lavoro del gruppo (WBS, 25 €/h)                                                    & 282 h & 7.050 € \\
+Riserva di contingenza ($\approx 15\%$ del lavoro)                                  & 42 h  & 1.050 € \\
+Licenze software (Python, SQLite, \texttt{cryptography}, Streamlit, Ollama, \texttt{pytest}) & --- & 0 € \\
+Modelli linguistici a pesi aperti (Llama 3.2, Phi-3)                                & ---   & 0 € \\
+Servizi online (GitHub, GitHub Actions, Overleaf, piani gratuiti)                   & ---   & 0 € \\
+Quota di ammortamento hardware (2 notebook da circa 900 €, 3 mesi su 36)            & ---   & 150 € \\
+\midrule
+\textbf{Totale stima bottom-up}                                                     & \textbf{324 h} & \textbf{8.250 €} \\
+\bottomrule
+\end{tabularx}
+\caption{Valorizzazione economica del progetto secondo la stima bottom-up.}
+\label{tab:costi}
+\end{table}
+
+La Tabella~\ref{tab:riepilogo} mette a confronto le tre stime. Il valore di riferimento per un prodotto equivalente sviluppato in ambito professionale è quindi nell'ordine dei 30.000--55.000 €, con un valore probabile di circa 38.000 €; il costo del prototipo realizzato dal gruppo è di 8.250 €, interamente figurativo.
+
+\begin{table}[!ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{} l r c r @{}}
+\toprule
+\textbf{Metodo} & \textbf{Effort} & \textbf{Durata} & \textbf{Costo} \\
+\midrule
+COCOMO II Early Design (scenario probabile) & 9,9 PM (1.511 h)  & 7,6 mesi & 37.775 € \\
+COCOMO 81 di base, modalità \emph{organic}  & 6,8 PM (1.035 h)  & 5,2 mesi & 25.875 € \\
+Stima bottom-up con riserva                & 2,1 PM (324 h)    & 3 mesi   & 8.250 € \\
+\bottomrule
+\end{tabular}
+\caption{Riepilogo delle stime di effort, durata e costo (25 €/h, 152 h per persona-mese).}
+\label{tab:riepilogo}
+\end{table}
+\FloatBarrier
+
+% =============================================================================
+\section{Analisi dei Rischi}
+% =============================================================================
+
+\subsection{Matrice SWOT}
+La matrice SWOT (Tabella~\ref{tab:swot}) riassume i punti di forza e di debolezza interni al gruppo e al progetto, insieme alle opportunità e alle minacce esterne.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{0.48\textwidth} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{Punti di forza (S)} & \textbf{Debolezze (W)} \\
+\midrule
+-- Isolamento dei dati garantito da controlli deterministici e non da filtri sul testo \newline
+-- Stack interamente open-source e locale, a costo zero \newline
+-- Requisiti già formalizzati e tracciati sui componenti (RTM della SRS) \newline
+-- Gruppo piccolo, con comunicazione rapida &
+-- Esperienza limitata con la crittografia applicata, Streamlit e Ollama \newline
+-- Solo due sviluppatori: l'assenza di uno dei due rallenta tutto il progetto \newline
+-- Tempo disponibile solo a tempo parziale \\
+\midrule
+\textbf{Opportunità (O)} & \textbf{Minacce (T)} \\
+\midrule
+-- Diffusione dei modelli linguistici locali in contesti soggetti al GDPR \newline
+-- Assenza, tra le soluzioni analizzate, di una libreria locale con isolamento per sezione e Crypto-Shredding \newline
+-- Possibile riuso di SecVault come libreria in altri progetti &
+-- Scadenze ravvicinate e sovrapposizione con la sessione d'esami \newline
+-- Evoluzione continua delle tecniche di Prompt Injection \newline
+-- Limiti di Python nella cancellazione sicura delle chiavi dalla memoria \\
+\bottomrule
+\end{tabularx}
+\caption{Matrice SWOT del progetto SecVault.}
+\label{tab:swot}
+\end{table}
+
+\subsection{Registro dei Rischi}
+Dalla matrice SWOT e dal confronto tra le stime abbiamo ricavato i rischi principali, valutati con una scala qualitativa (B = bassa, M = media, A = alta) per probabilità (P) e impatto (I).
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{4.4cm} c c Y @{}}
+\toprule
+\textbf{ID} & \textbf{Rischio} & \textbf{P} & \textbf{I} & \textbf{Mitigazione} \\
+\midrule
+R1 & Sottostima dell'effort di implementazione & A & A & Riserva del 15\%, settimana S13 come margine, rinvio dei requisiti \emph{Could} e di \texttt{RF-13} \\
+R2 & Errori nella gestione di IV, AAD e chiavi & M & A & Incremento 1 dedicato al nucleo crittografico, test di cifratura e di manomissione scritti insieme al codice, revisione incrociata delle PR \\
+R3 & Prestazioni insufficienti di Ollama su sola CPU & M & M & Uso di modelli piccoli (Llama 3.2 3B, Phi-3 Mini); collaudo del Proxy indipendente dal modello tramite script \\
+R4 & Sovrapposizione con esami e pausa natalizia & A & M & Carico maggiore anticipato in S10--S11, feature freeze fissato al 23/12 \\
+R5 & Indisponibilità temporanea di un componente & B & A & Ogni modulo ha un revisore che ne conosce il codice; documentazione delle interfacce nel repository \\
+R6 & Mancato rispetto dei vincoli dei 50\,ms o del coverage all'80\% & B & M & Benchmark e misura della copertura già dal primo incremento, controllati dalla pipeline CI \\
+\bottomrule
+\end{tabularx}
+\caption{Registro dei principali rischi di progetto.}
+\label{tab:rischi}
+\end{table}
+\FloatBarrier
+
+% =============================================================================
+\section{Conclusioni}
+% =============================================================================
+La pianificazione distribuisce le 282 ore stimate su 13 settimane, con il carico concentrato a dicembre, quando si svolgono implementazione e test. Il diagramma di Gantt e le milestone interne (baseline UML il 13 dicembre, feature freeze il 23 dicembre) ci servono per controllare l'avanzamento settimana per settimana fino alla chiusura del 31 dicembre.
+
+Sul fronte dei costi, i Function Point calcolati sulla SRS (108 UFP, circa 2,7 KSLOC) e il modello COCOMO II Early Design indicano un effort di circa 9,9 persone-mese per un prodotto equivalente sviluppato in ambito professionale, pari a circa 38.000 €. La nostra stima bottom-up è molto più bassa (324 ore con la riserva, 8.250 € di costo figurativo e nessuna spesa reale) perché riguarda un prototipo accademico che si appoggia su librerie mature. Abbiamo comunque tenuto conto del fatto che questa stima potrebbe essere ottimistica, prevedendo una riserva di tempo e usando le priorità MoSCoW per decidere cosa rinviare in caso di ritardo.
+
+\begin{thebibliography}{99}
+
+\bibitem{sda}
+I.~Tomasicchio e F.~Muolo, ``SecVault: Motore di Memorizzazione a Sezioni Crittografate e Gateway di Sicurezza Zero-Trust -- Stato dell'Arte, Analisi della Concorrenza e Scelte Progettuali,'' Ingegneria del Software, Politecnico di Bari, 2026.
+
+\bibitem{srs}
+I.~Tomasicchio e F.~Muolo, ``SecVault: Specifica dei Requisiti Software -- Requisiti Funzionali e Non Funzionali (SRS),'' Ingegneria del Software, Politecnico di Bari, 2026.
+
+\bibitem{albrecht1979}
+A.~J.~Albrecht, ``Measuring Application Development Productivity,'' in \emph{Proc. Joint SHARE/GUIDE/IBM Application Development Symposium}, pp.~83--92, 1979.
+
+\bibitem{ifpug}
+International Function Point Users Group (IFPUG), \emph{Function Point Counting Practices Manual}, Release~4.3.1, 2010.
+
+\bibitem{boehm1981}
+B.~W.~Boehm, \emph{Software Engineering Economics}. Prentice Hall, Englewood Cliffs, NJ, USA, 1981.
+
+\bibitem{boehm2000}
+B.~W.~Boehm, C.~Abts, A.~W.~Brown, S.~Chulani, B.~K.~Clark, E.~Horowitz, R.~Madachy, D.~J.~Reifer, and B.~Steece, \emph{Software Cost Estimation with COCOMO II}. Prentice Hall, Upper Saddle River, NJ, USA, 2000.
+
+\bibitem{cocomo2manual}
+Center for Software Engineering, University of Southern California, \emph{COCOMO II Model Definition Manual}, Version~2.1, 2000.
+
+\bibitem{sommerville}
+I.~Sommerville, \emph{Software Engineering}, 10th ed. Pearson, 2016.
+
+\end{thebibliography}
+
+\end{document}
