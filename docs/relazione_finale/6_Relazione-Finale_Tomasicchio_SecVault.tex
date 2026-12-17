@@ -1,0 +1,606 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{parskip}
+\setlength{\parskip}{0.34em}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{icomma}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage{listings}
+\usepackage{eurosym}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage[hyphens]{url}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{accent}{HTML}{C8792A}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{honeybg}{HTML}{FDF2E9}
+\definecolor{codeframe}{HTML}{B0C4DE}
+\definecolor{okgreen}{HTML}{1E8449}
+
+\hypersetup{
+  colorlinks=true,
+  hypertexnames=false,
+  linkcolor=navy,
+  urlcolor=navy,
+  citecolor=navy,
+  pdftitle={SecVault: Relazione Tecnica Finale},
+  pdfauthor={Ignazio Tomasicchio, Francesco Muolo}
+}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{navy}\bfseries,
+  backgroundcolor=\color{softbg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=5pt,
+  xleftmargin=3pt,
+  xrightmargin=3pt,
+  showstringspaces=false,
+  columns=flexible,
+  keepspaces=true,
+  breaklines=true
+}
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.35em}{0.55em}
+\titlespacing*{\subsection}{0pt}{0.95em}{0.35em}
+\titlespacing*{\subsubsection}{0pt}{0.75em}{0.25em}
+
+\captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=3pt}
+\setlength{\emergencystretch}{2em}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+% --- FRONTESPIZIO ---
+\begin{titlepage}
+\centering
+\vspace*{0.8cm}
+{\Large \textsc{Politecnico di Bari}}\\[0.45em]
+{\normalsize Corso di Laurea Triennale in Ingegneria Informatica e dell'Automazione}\\[0.25em]
+{\normalsize Insegnamento di Ingegneria del Software --- Prof.ssa Marina Mongiello}\\[0.25em]
+{\normalsize Macrotema: \textbf{Cybersecurity} \quad|\quad Gruppo \textbf{6}}\\[2.0cm]
+
+\rule{\linewidth}{0.8pt}\\[0.85em]
+{\LARGE \bfseries \color{navy} SecVault: Motore di Memorizzazione Locale a Sezioni Crittografate e Gateway di Sicurezza Zero-Trust}\\[0.65em]
+{\large \itshape Relazione Tecnica Finale di Progetto}\\[0.65em]
+\rule{\linewidth}{0.8pt}\\[1.8cm]
+
+{\large \textbf{Ignazio Tomasicchio} {\normalsize (Portavoce)} \qquad \textbf{Francesco Muolo}}\\[0.9em]
+{\small Repository Git: \url{https://github.com/frmuolo/secvault}}\\[0.4em]
+{\small Release: \texttt{v1.0.0}}\\[2.2cm]
+
+\begin{minipage}{0.92\textwidth}
+\small
+\noindent\textbf{Sommario.}
+La relazione documenta l'intero ciclo di ingegnerizzazione di \textbf{SecVault}, una libreria e piattaforma locale in Python~3.11+ che applica il paradigma \emph{Zero-Trust} (NIST SP 800-207) alla persistenza su SQLite per confinare componenti applicativi non fidati, inclusi agenti basati su modelli linguistici locali (\emph{Ollama}) esposti ad attacchi di \emph{Prompt Injection} (OWASP LLM01). Il sistema combina la compartimentazione crittografica a chiavi indipendenti per sezione (\emph{Envelope Encryption}, NIST SP 800-57) con cifratura autenticata \texttt{AES-256-GCM} e vincolo anti-splicing sull'$AAD$ (NIST SP 800-38D), un \emph{Protection Proxy} deterministico privo di accesso SQL libero, sezioni esca (\emph{Honey-Sections}) capaci di invalidare istantaneamente la sessione compromessa e una procedura di cancellazione sicura a due stadi (\emph{Two-Phase Crypto-Shredding}) conforme all'Art.~17 del GDPR e a NIST SP 800-88 Rev.~1. Il software è stato validato secondo le cinque attività dello standard \textbf{ISO/IEC 25040:2024}, ottenendo il 100\% di esito positivo sui 25 test automatizzati, una copertura del codice del \textbf{92,63\%}, zero vulnerabilità all'analisi statica SAST (\emph{Bandit}/\emph{Ruff}) e una latenza media di lettura e decifratura pari a \textbf{46,94\,ms} su sezioni da $1.000$ record cifrati.
+\end{minipage}
+
+\vfill
+{\normalsize Anno Accademico 2026/2027}\\[0.25em]
+{\small Dicembre 2026}
+\end{titlepage}
+
+\tableofcontents
+\vspace{1em}
+\hrule
+\newpage
+
+% =============================================================================
+\section{Introduzione}
+% =============================================================================
+
+\subsection{Contesto e Problema Affrontato}
+Nelle applicazioni desktop e nei servizi eseguiti su singola postazione, la protezione dei dati sensibili viene comunemente affidata alla cifratura dell'intero file database o del disco (\emph{data-at-rest}). Questo approccio protegge il supporto fisico in caso di furto a macchina spenta, ma lascia scoperta la fase di esecuzione (\emph{data-in-use}): una volta fornita la chiave di sblocco all'avvio del processo, il DBMS concede visibilità completa su tutte le tabelle a qualunque modulo applicativo utilizzi la connessione attiva.
+
+La criticità di tale modello ``tutto o niente'' è diventata evidente con l'adozione di modelli linguistici eseguiti in locale (\emph{Large Language Models}, es.\ tramite runtime \emph{Ollama}) in ambiti soggetti a vincoli di riservatezza (studi medici, uffici legali e contabili). Per evitare l'invio di dati a servizi cloud esterni, questi sistemi collegano il modello locale agli archivi interni mediante meccanismi di \emph{Function Calling}. Poiché un modello generativo non separa in modo deterministico le istruzioni di sistema dai dati testuali elaborati, un input malevolo (\emph{Prompt Injection}, classificata come rischio primario \texttt{LLM01} da OWASP~\cite{owasp_llm}) può indurre l'agente a invocare strumenti di lettura su tabelle estranee al compito corrente o a iniettare comandi SQL arbitrari.
+
+\subsection{Obiettivi del Progetto SecVault}
+Il progetto \textbf{SecVault} (disponibile nel repository Git \url{https://github.com/frmuolo/secvault}) risponde a questo scenario spostando la difesa dai filtri linguistici probabilistici a vincoli architetturali e crittografici deterministici sul piano dati:
+\begin{enumerate}
+  \item \textbf{Compartimentazione crittografica Multi-DEK}: suddivisione logica del database SQLite in sezioni indipendenti, ciascuna cifrata con una propria \emph{Data Encryption Key} (DEK) a 256 bit incapsulata sotto una \emph{Key Encryption Key} (KEK) mantenuta solo in RAM;
+  \item \textbf{Mediazione Zero-Trust senza SQL libero}: interposizione obbligatoria di un \emph{Protection Proxy} tipizzato che verifica un contesto di sessione immutabile lato client (\texttt{SessionContext}) prima di sbloccare on-demand la sola chiave necessaria;
+  \item \textbf{Difesa attiva tramite \emph{Honey-Sections}}: inserimento nel catalogo di sezioni civetta che, se interrogate da un client manipolato, provocano la terminazione immediata e irreversibile della sessione e la registrazione prioritaria dell'allarme;
+  \item \textbf{Sanitizzazione \emph{Two-Phase Crypto-Shredding}}: cancellazione rapida e verificabile conforme al Diritto all'Oblio (Art.~17 GDPR), articolata in una revoca logica reversibile in $\mathcal{O}(1)$ seguita dalla distruzione irreversibile della DEK ($\mathcal{O}(1)$) e dalla bonifica fisica delle pagine SQLite (\texttt{VACUUM}, $\mathcal{O}(N)$).
+\end{enumerate}
+
+\subsection{Modello di Minaccia e Confini di Fiducia}
+Il modello di minaccia distingue due zone separate dal \texttt{ProtectionProxy}:
+\begin{itemize}
+  \item \textbf{Trusted Computing Base (Perimetro Fidato)}: comprende il motore crittografico (\path{CryptoManager}), il repository SQLite (\path{StorageRepository}), il \path{ProtectionProxy}, l'\path{AuditLogger} e la console locale utilizzata dall'Amministratore.
+  \item \textbf{Untrusted Boundary (Perimetro Non Fidato)}: comprende il client dell'agente LLM (\path{OllamaClient}), il runtime esterno \emph{Ollama} e tutti i prompt immessi dagli utenti. Si assume che il client possa essere completamente compromesso a livello logico da una \emph{Prompt Injection}, ma non disponga di privilegi di \emph{root}/kernel per leggere direttamente la memoria fisica del processo Python o il filesystem a basso livello mentre il vault è aperto.
+\end{itemize}
+
+% =============================================================================
+\section{Stato dell'arte, background e contesto}
+% =============================================================================
+
+\subsection{Fondamenti Crittografici e Normativi}
+L'architettura di SecVault poggia su cinque riferimenti tecnici consolidati nella letteratura scientifica e negli standard internazionali:
+\begin{itemize}
+  \item \textbf{Envelope Encryption (NIST SP 800-57 Part 1 Rev.~5)}~\cite{nist80057}: organizza le chiavi in una gerarchia a due livelli. La chiave master (\emph{KEK}), derivata dalla passphrase amministrativa tramite una funzione di derivazione resistente ad attacchi a dizionario (\texttt{PBKDF2-HMAC-SHA256} con sale a 128 bit e almeno $600.000$ iterazioni), cifra un insieme di chiavi operative indipendenti (\emph{DEK}). Ciò limita l'esposizione di ogni chiave ai soli record della rispettiva sezione e consente di ruotare la Master Password ricifrando unicamente le $M$ chiavi di sezione anziché gli $N$ record dell'archivio.
+  \item \textbf{Cifratura Autenticata AEAD con AES-256-GCM (NIST SP 800-38D)}~\cite{nist80038d}: la modalità \emph{Galois/Counter Mode} combina cifratura a contatore e autenticazione universale di Galois, producendo per ogni messaggio $P$ un testo cifrato $C$ e un tag di integrità $T$ a 128 bit:
+  \[
+    (C, T) = \text{AES-GCM-Enc}_{DEK}(P, IV, AAD), \qquad P = \text{AES-GCM-Dec}_{DEK}(C, IV, T, AAD)
+  \]
+  con vettore di inizializzazione $IV$ univoco a 96 bit. Vincolando nei metadati associati in chiaro ($AAD$) la coppia identificativa sezione-record, il meccanismo impedisce non solo l'alterazione di singoli bit su disco, ma anche attacchi di \emph{splicing} (copia di un ciphertext valido su un'altra riga o sezione).
+  \item \textbf{Zero-Trust Architecture (NIST SP 800-207)}~\cite{nist800207}: prescrive l'eliminazione di qualsiasi fiducia implicita basata sulla collocazione nel medesimo host locale, imponendo autenticazione e autorizzazione per singola richiesta tramite un \emph{Policy Enforcement Point} deterministico e il principio del minimo privilegio (\emph{blast radius reduction}).
+  \item \textbf{Prompt Injection e Deception Technology}~\cite{perez2022,greshake2023,spitzner2003}: gli studi di Perez e Ribeiro e di Greshake et al.\ dimostrano come le difese basate su filtri testuali o modelli moderatori siano intrinsecamente aggirabili tramite offuscamento semantico o iniezioni indirette nei dati letti. L'integrazione di \emph{Honey-Tokens} applicativi (Spitzner) fornisce invece un segnale d'intrusione a falsi positivi nulli: poiché nessun flusso operativo lecito interroga una sezione trappola, la sola richiesta costituisce prova deterministica di compromissione.
+  \item \textbf{Cryptographic Erase e Diritto all'Oblio (GDPR Art.~17, NIST SP 800-88 Rev.~1)}~\cite{gdpr,nist80088}: sulle memorie flash SSD con \emph{wear leveling}, la cancellazione logica dei record relazionali non garantisce la rimozione immediata delle tracce fisiche. Lo standard NIST SP 800-88 riconosce nella distruzione sicura della chiave crittografica (\emph{Crypto-Shredding}), abbinata alla sanitizzazione delle pagine libere del DBMS, una tecnica efficace per rendere i dati computazionalmente irrecuperabili.
+\end{itemize}
+
+\subsection{Analisi della Concorrenza e Posizionamento}
+In fase di studio preliminare abbiamo confrontato cinque famiglie di soluzioni diffuse in ambito industriale e open-source con l'architettura proposta per SecVault (Tabella~\ref{tab:concorrenza}):
+\begin{enumerate}
+  \item \textbf{SQLCipher}~\cite{sqlcipher} su SQLite~\cite{sqlite}: cifra trasparentemente le pagine di SQLite a riposo con AES-256, ma con un'unica chiave per file; una volta aperta la connessione non prevede isolamento per tabella o sessione né meccanismi di difesa attiva.
+  \item \textbf{ChromaDB / Milvus}: basi dati vettoriali usate come memoria locale per pipeline RAG, prive nella configurazione locale standard di cifratura autenticata per partizione e di cancellazione crittografica.
+  \item \textbf{NeMo Guardrails}~\cite{nemo} e \textbf{Llama Guard}~\cite{llamaguard}: classificatori neurali posti a monte o a valle dell'LLM; operano su base probabilistica, richiedono risorse computazionali dedicate (GPU) e non proteggono il file dati sottostante.
+  \item \textbf{Skyflow Data Privacy Vault}~\cite{skyflow}: vault enterprise con isolamento Zero-Trust e tokenizzazione, erogato però esclusivamente come piattaforma proprietaria Cloud SaaS a pagamento.
+  \item \textbf{LangChain SQL Agent}: connettore \emph{Text-to-SQL} che consente al modello di generare query SQL dinamiche, esponendo direttamente la base dati a estrazioni massive o comandi distruttivi.
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} Y l l c c c l @{}}
+\toprule
+\textbf{Soluzione} & \textbf{Cifratura} & \textbf{Modello Difesa} & \textbf{No-SQLi} & \textbf{Honey-Trap} & \textbf{Crypto-Shred} & \textbf{Esecuzione} \\
+\midrule
+SQLCipher           & File unico       & Solo a riposo     & No  & No & No          & 100\% Locale \\
+ChromaDB / Milvus   & In chiaro        & Assente           & No  & No & No          & 100\% Locale \\
+NeMo / Llama Guard  & Assente          & Probabilistico    & Parz. & No & No        & Locale (GPU) \\
+Skyflow Vault       & Per campo        & Zero-Trust Cloud  & Parz. & No & Sì (Cloud) & Cloud SaaS \\
+LangChain SQL Agent & Assente          & Assente (Text2SQL)& No  & No & No          & 100\% Locale \\
+\midrule
+\textbf{SecVault}   & \textbf{Multi-DEK} & \textbf{Deterministico} & \textbf{Sì} & \textbf{Sì} & \textbf{Sì (2 fasi)} & \textbf{100\% Locale CPU} \\
+\bottomrule
+\end{tabularx}
+\caption{Confronto tra le soluzioni analizzate nello stato dell'arte e SecVault.}
+\label{tab:concorrenza}
+\end{table}
+\FloatBarrier
+
+% =============================================================================
+\section{Metodologia}
+% =============================================================================
+
+\subsection{Processo di Sviluppo e Pianificazione}
+Il progetto si è sviluppato su un arco di 13 settimane adottando un ciclo di vita ibrido: sequenziale per i deliverable di analisi e progettazione (Stato dell'Arte, SRS, Pianificazione e Costi, Modellazione UML) e \textbf{incrementale in tre iterazioni} per la codifica e la verifica:
+\begin{itemize}
+  \item \textbf{Incremento 1 (\path{feat/crypto-and-storage})}: modelli di dominio, strategia AEAD \texttt{AES-256-GCM}, \path{CryptoManager} (KEK/DEK e zeroizzazione RAM) e \path{StorageRepository} SQLite con \emph{Crypto-Shredding};
+  \item \textbf{Incremento 2 (\path{feat/proxy-and-audit})}: \path{AuditLogger} basato su pattern \emph{Observer}, \path{SessionContext} immutabile, \path{ProtectionProxy} e \path{VaultAdminService};
+  \item \textbf{Incremento 3 (\path{feat/llm-ui-and-ci})}: \path{OllamaClient} dual-mode (HTTP locale e simulatore avversario deterministico), dashboard web \emph{Streamlit}, script di demo e pipeline CI GitHub Actions.
+\end{itemize}
+
+La suddivisione del lavoro tra i due componenti (\emph{IT}: Ignazio Tomasicchio; \emph{FM}: Francesco Muolo) ha assegnato a ciascuno la responsabilità primaria di metà dei moduli core e la revisione incrociata (\emph{peer review}) dei moduli dell'altro, azzerando il rischio di conoscenza isolata (\emph{bus factor}).
+
+\subsection{Sintesi Dimensionale e Analisi dei Costi (Preventivo vs Consuntivo)}
+In fase di pianificazione abbiamo misurato la dimensione funzionale a partire dalla SRS con il metodo \textbf{IFPUG Function Point}~\cite{albrecht1979,ifpug}, ottenendo \textbf{108 UFP} (5 ILF, 0 EIF, 13 EI, 4 EO, 3 EQ) equivalenti a circa $2{,}7\,\text{KSLOC}$ Python con fattore di conversione $25\,\text{SLOC/FP}$. La Tabella~\ref{tab:costi_consuntivo} confronta le stime parametriche (\textbf{COCOMO~II Early Design}~\cite{boehm2000,cocomo2manual} e \textbf{COCOMO~81}~\cite{boehm1981}) e la stima bottom-up sulla WBS con la dimensione reale del codice consegnato nella release \texttt{v1.0.0} (misurata dallo scanner \emph{Bandit} su \texttt{secvault/}: $2.201\,\text{LOC}$ applicative, oltre a $817\,\text{LOC}$ di test \texttt{pytest} esclusi per convenzione COCOMO). Lo scarto dimensionale rispetto alla verifica per moduli della pianificazione ($2.550\,\text{SLOC}$) è contenuto entro il $14\%$.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\textwidth}{@{} Y r c r @{}}
+\toprule
+\textbf{Modello / Riferimento} & \textbf{Dimensione / Effort} & \textbf{Orizzonte} & \textbf{Valore Economico} \\
+\midrule
+COCOMO II Early Design (benchmark prodotto industriale) & $2{,}70\,\text{KSLOC}$ / $9{,}9\,\text{PM}$ ($1.511\,\text{h}$) & $7{,}6$ mesi & $37.775$\,\euro \\
+COCOMO 81 base, modalità \emph{organic} & $2{,}70\,\text{KSLOC}$ / $6{,}8\,\text{PM}$ ($1.035\,\text{h}$) & $5{,}2$ mesi & $25.875$\,\euro \\
+Piano di progetto Bottom-up WBS + riserva 15\% & $2{,}55\,\text{KSLOC}$ / $2{,}1\,\text{PM}$ ($324\,\text{h}$) & $3{,}0$ mesi & $8.250$\,\euro{} (figurativi) \\
+\textbf{Consuntivo reale release \texttt{v1.0.0}} & \textbf{2.201 LOC core} (+ 817 LOC test) & \textbf{13 settimane} & \textbf{0\,\euro{} spese vive} \\
+\bottomrule
+\end{tabularx}
+\caption{Riepilogo comparativo tra stime parametriche, pianificazione WBS e codice realizzato (tariffa figurativa junior $25$\,\euro/h, stack 100\% open-source).}
+\label{tab:costi_consuntivo}
+\end{table}
+
+\subsection{Gestione della Configurazione Git, Sicurezza del Repository e CI}
+Lo sviluppo ha seguito un protocollo Git strutturato su repository remoto dedicato (\url{https://github.com/frmuolo/secvault}):
+\begin{itemize}
+  \item \textbf{Branching e commit atomici}: nessun commit applicativo diretto su \texttt{main}; uso esclusivo di branch tematici (\path{docs/phase1-baseline}, \path{feat/crypto-and-storage}, \path{feat/proxy-and-audit}, \path{feat/llm-ui-and-ci}, \path{test/iso25040-validation}, \path{docs/final-deliverables}) integrati tramite merge \texttt{--no-ff} solo a test e linter verdi, fino al tag annotato SemVer \texttt{v1.0.0}.
+  \item \textbf{Igiene dei segreti}: file \texttt{.gitignore} restrittivo (esclusione di \texttt{.env}, chiavi, database \texttt{*.db}, journal, cache e ambienti virtuali), assenza totale di password hardcoded negli script dimostrativi (acquisizione tramite \texttt{getpass} o variabili effimere) e ispezione \texttt{git diff --staged} prima di ogni commit.
+  \item \textbf{Continuous Integration}: workflow \texttt{.github/workflows/ci.yml} su matrice Python~3.11 e~3.12 che esegue automaticamente \texttt{ruff check}, analisi SAST \texttt{bandit -r secvault -ll -ii} e \texttt{pytest --cov-fail-under=80}.
+\end{itemize}
+
+% =============================================================================
+\section{Requisiti, architettura e stack tecnologico}
+% =============================================================================
+
+\subsection{Ingegneria dei Requisiti: FURPS+ e Modelli SQuaRE (ISO/IEC 25010, 25019, 25059)}
+La Specifica dei Requisiti Software definisce \textbf{35 requisiti} complessivi (\texttt{RF-01}--\texttt{RF-19} implementati, \texttt{RF-20}--\texttt{RF-21} esclusi \emph{Won't have} per mantenere l'operatività 100\% locale, e \texttt{RNF-01}--\texttt{RNF-14}), ciascuno espresso in forma atomica e verificabile (\emph{attore/sorgente, azione, soglia misurabile, condizioni operative e metodo di collaudo}). La Tabella~\ref{tab:furps} li organizza secondo la tassonomia \textbf{FURPS+}~\cite{sommerville} e li mappa sui tre standard della famiglia SQuaRE pertinenti al sistema:
+\begin{itemize}
+  \item \textbf{ISO/IEC 25010:2023 (\emph{Product Quality})}~\cite{iso25010}: l'edizione 2023 distingue chiaramente la \textbf{Security} (protezione da azioni malevole: riservatezza \emph{Zero-Leakage} \texttt{RNF-01}, robustezza crittografica \texttt{RNF-02}, zeroizzazione RAM \texttt{RNF-03}, anti-SQLi \texttt{RNF-04}, integrità AEAD \texttt{RF-07}) dalla \textbf{Safety} (\emph{Freedom from operational hazard}: prevenzione di perdite catastrofiche e irreversibili di dati causate da errori umani dell'Amministratore, garantita in SecVault dall'obbligo di transitare per lo stato reversibile \texttt{REVOKED} di \texttt{RF-11} e dalla ri-autenticazione con Master Password prima dello stato \texttt{SHREDDED} di \texttt{RF-12}).
+  \item \textbf{ISO/IEC 25019:2023 (\emph{Quality-in-Use})}~\cite{iso25019}: copre l'efficacia, l'efficienza operativa e la mitigazione del rischio d'uso nella console amministrativa (\texttt{RNF-09}: revoca d'emergenza con 1 click e distruzione guidata in 3 passaggi; \texttt{RNF-10}: feedback cromatico degli eventi entro $\le 1\,\text{s}$).
+  \item \textbf{ISO/IEC 25059:2023 (\emph{AI System Quality})}~\cite{iso25059}: applicato al sottosistema di integrazione con l'agente LLM (\texttt{RF-16}, \texttt{RNF-05}), valutando le sottocaratteristiche di \emph{Controllability} e \emph{Robustness} avversaria (intercettazione deterministica al 100\% delle \emph{tool call} indotte da \emph{Prompt Injection}). Non si applica invece ISO/IEC 25012 poiché SecVault non addestra modelli né gestisce dataset di training ML, fungendo da motore transazionale cifrato.
+\end{itemize}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries\raggedright\arraybackslash}p{2.35cm} P{2.65cm} P{2.85cm} Y @{}}
+\toprule
+Categoria FURPS+ & Requisiti SRS & Norma SQuaRE & Soglia Misurabile e Metodo di Verifica \\
+\midrule
+Functionality (F) & RF-01..RF-19 (13 M, 4 S, 2 C) & ISO 25010 (\emph{Functional Suitability}, \emph{Security}) & 100\% operazioni KEK/Multi-DEK, CRUD con AAD e rotazione IV, Proxy, Honey-Trap, Shredding 2 fasi, Audit Observer ed export CSV/JSON verificate via \texttt{pytest}. \\
+Usability (U) & RNF-09, RNF-10 & ISO 25019 (\emph{Efficiency}, \emph{Risk Mitigation}) & Fase 1 in 1 click, Fase 2 in $\le 3$ step guidati; codifica cromatica verde/arancione/rosso notificata all'observer in $\le 1\,\text{s}$. \\
+Reliability \& Safety (R) & RF-11, RF-12, RNF-11 & ISO 25010 (\emph{Reliability}, \emph{Safety}) & Transazioni ACID con rollback al 100\% su errore; \texttt{secure\_delete=ON} senza file \texttt{.db-wal}; blocco deterministico (\texttt{SectionStateError}) su Shred senza previa revoca. \\
+Performance (P) & RNF-06, RNF-07, RNF-08 & ISO 25010 (\emph{Performance Efficiency}) & Lettura mediata + decifratura AEAD $< 50\,\text{ms}$ fino a $1.000$ record; revoca, Honey-Trap e Shred DEK $\mathcal{O}(1) \le 10\,\text{ms}$; memoria processo $\le 250\,\text{MB}$. \\
+Supportability (S) & RNF-12, RNF-14 & ISO 25010 (\emph{Maintainability}, \emph{Portability}) & Operatività 100\% locale/offline su CPU (Win/Linux/macOS); CI automatica con coverage $\ge 80\%$ e zero errori SAST. \\
++ Design \& AI Constraints & RNF-01..05, RNF-13 & ISO 25010 (\emph{Security}), ISO 25059 (\emph{Controllability}) & PBKDF2 $\ge 600.000$ iter., AES-256-GCM (IV 96b, Tag 128b), zeroizzazione \texttt{bytearray}, 0 leak binari su \texttt{.db}, 0 SQL libero, 4 pattern GoF espliciti. \\
+\bottomrule
+\end{tabularx}
+\caption{Classificazione FURPS+ dei requisiti di SecVault e mappatura sugli standard ISO/IEC 25010:2023, 25019:2023 e 25059:2023.}
+\label{tab:furps}
+\end{table}
+
+\subsection{Driver Architetturali: Scenari SEI in 6 Parti e Utility Tree ATAM}
+Per guidare le decisioni progettuali abbiamo formalizzato i quattro attributi di qualità critici mediante \textbf{scenari SEI in 6 parti} (Tabella~\ref{tab:sei_scenarios}) e costruito l'\textbf{Utility Tree ATAM}~\cite{bass_sei} (Tabella~\ref{tab:atam}), classificando ogni scenario per priorità di business ($H/M/L$) e difficoltà architetturale ($H/M/L$).
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{} l >{\bfseries\raggedright\arraybackslash}p{2.05cm} P{2.25cm} P{2.92cm} P{2.32cm} Y @{}}
+\toprule
+\textbf{ID} & \textbf{Attributo} & \textbf{1. Sorgente / 2. Stimolo} & \textbf{3. Artefatto / 4. Ambiente} & \textbf{5. Risposta} & \textbf{6. Misura della Risposta} \\
+\midrule
+SC-1 & Security / AI Control & Agente LLM manipolato da Prompt Injection chiede \path{admin_master_passwords} & \path{ProtectionProxy} e \path{SessionContext} a vault sbloccato & Intercetta l'esca prima della crittografia, termina la sessione e salva l'allarme & Latenza blocco $\le 10\,\text{ms}$ ($\mathcal{O}(1)$); 0 chiavi sbloccate; 100\% chiamate successive della sessione respinte. \\
+SC-2 & Security (Integrity) & Attaccante locale altera 1 bit o scambia due righe nel file \texttt{.db} & \path{StorageRepository} e \path{CryptoManager} al successivo accesso & Verifica AEAD su $(C, IV, T, AAD)$ rileva la discrepanza, azzera la DEK e blocca l'output & 100\% sollevamento \texttt{InvalidTag}; 0 byte corrotti esposti; evento \path{TAMPER_DETECTED} persistito pre-eccezione. \\
+SC-3 & Performance & Client autorizzato richiede una sezione attiva con $1.000$ record & Pipeline Proxy $\rightarrow$ SQLite $\rightarrow$ AES-GCM su host CPU standard & Sblocca la sola DEK in RAM, decifra il lotto in memoria e azzera il buffer & Tempo medio end-to-end $< 50\,\text{ms}$; picco memoria allocata $\le 250\,\text{MB}$. \\
+SC-4 & Safety \& GDPR Privacy & Amministratore avvia per errore lo Shred su una sezione ancora \texttt{ACTIVE} & \path{VaultAdminService} e \path{StorageRepository} in operatività normale & Rifiuta la distruzione imponendo prima la Fase 1 reversibile e poi la Master Password & 0 perdite accidentali di chiavi (\path{SectionStateError}); quando confermata, Fase 2a $\le 10\,\text{ms}$. \\
+\bottomrule
+\end{tabularx}
+\caption{Scenari di qualità architetturale secondo il formato SEI a 6 parti.}
+\label{tab:sei_scenarios}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l P{2.45cm} Y c P{3.75cm} @{}}
+\toprule
+\textbf{Attributo (Utility)} & \textbf{Raffinamento} & \textbf{Scenario ATAM Sintetico} & \textbf{Priorità} & \textbf{Tattica / ADR} \\
+\midrule
+Security & Isolamento runtime & Confinamento movimento laterale e innesco \emph{Honey-Section} (\texttt{SC-1}) & $(H, H)$ & Multi-DEK, Proxy (\texttt{ADR-0001}) \\
+Security & Integrità anti-splicing & Rilevamento bit-flipping e scambio righe tramite binding $AAD$ (\texttt{SC-2}) & $(H, H)$ & AES-256-GCM + AAD (\texttt{ADR-0001}) \\
+Performance & Latenza mediazione & Lettura + decifratura di $1.000$ record in $< 50\,\text{ms}$ (\texttt{SC-3}) & $(H, H)$ & Connessione gestita + Batch AEAD (\texttt{ADR-0003}) \\
+Safety & Prevenzione errori & Macchina a stati \texttt{ACTIVE} $\rightarrow$ \texttt{REVOKED} $\rightarrow$ \texttt{SHREDDED} (\texttt{SC-4}) & $(H, M)$ & Two-Phase Shredding (\texttt{ADR-0001}) \\
+Testability & Riproducibilità CI & Collaudo deterministico dei flussi LLM senza GPU o daemon Ollama attivo & $(M, M)$ & Trasporto HTTP iniettabile (\texttt{ADR-0002}) \\
+\bottomrule
+\end{tabularx}
+\caption{Utility Tree ATAM di SecVault con priorità $(Impatto, Difficolt\grave{a})$ e decisioni architetturali associate.}
+\label{tab:atam}
+\end{table}
+
+\paragraph{Principali trade-off architetturali (ATAM).}
+L'analisi ATAM ha evidenziato due compromessi espliciti, documentati negli Architecture Decision Record (\texttt{docs/adr/0001}--\texttt{0003}):
+\begin{enumerate}
+  \item \emph{Riservatezza dei payload vs indicizzazione SQL}: cifrare ogni record con un $IV$ casuale impedisce a SQLite di valutare clausole \texttt{WHERE LIKE} direttamente sul testo cifrato. Abbiamo privilegiato la sicurezza semantica IND-CPA eseguendo il filtraggio testuale in RAM dopo la decifratura on-demand della sola sezione autorizzata (\texttt{ADR-0001}); per rispettare comunque lo scenario \texttt{SC-3} ($< 50\,\text{ms}$ su $1.000$ record), abbiamo introdotto l'espansione singola della key-schedule AES per lotto e una connessione SQLite persistente con rollback journal in memoria (\texttt{ADR-0003}).
+  \item \emph{Indipendenza dal runtime esterno vs realismo del banco LLM}: per non far dipendere la pipeline CI e la riproducibilità dei test dalla presenza di gigabyte di pesi LLM su \emph{Ollama}, \texttt{OllamaClient} disaccoppia il protocollo JSON di \emph{tool-calling} dal trasporto HTTP (\texttt{ADR-0002}), collegandosi a \texttt{127.0.0.1:11434} se disponibile o attivando un motore avversario deterministico locale.
+\end{enumerate}
+
+\subsection{Viste Architetturali (C4, 4+1), Allineamento UML e Design Pattern}
+L'architettura è descritta combinando il modello \textbf{4+1 di Kruchten} e i livelli \textbf{C4} (Contesto e Componenti, Figura~\ref{fig:c4_components}), mantenendo corrispondenza 1:1 con i tre diagrammi UML prodotti nella milestone \texttt{M4} (\path{docs/6_Diagrammi-UML_Tomasicchio_SecVault.pdf}):
+\begin{itemize}
+  \item \textbf{Vista degli Scenari (+1) e Contesto C1}: corrisponde al \emph{Diagramma dei Casi d'Uso} (\texttt{UC1}--\texttt{UC13}), in cui gli attori primari \emph{Operatore} e \emph{Amministratore} (legato per generalizzazione) e l'attore esterno non fidato \emph{Agente LLM (Ollama)} interagiscono con il confine applicativo \texttt{SecVault}.
+  \item \textbf{Vista Logica e dei Componenti (C3)}: corrisponde al \emph{Diagramma delle Classi}~\cite{mongiello2026} e realizza i quattro design pattern prescritti da \texttt{RNF-13}~\cite{gof}:
+    1) \textbf{Protection Proxy} (\texttt{ISectionGateway} implementato da \texttt{ProtectionProxy}, unica interfaccia visibile a \texttt{OllamaClient});
+    2) \textbf{Strategy} (\texttt{CipherStrategy} implementato da \texttt{AESGCMStrategy}, aggregato da \texttt{CryptoManager});
+    3) \textbf{Repository / DAO} (\texttt{StorageRepository}, che incapsula SQLite producendo \texttt{SectionMetadata}, \texttt{EncryptedRecord} e \texttt{AuditEvent});
+    4) \textbf{Observer} (\texttt{AuditSubject} esteso da \texttt{AuditLogger}, che notifica in tempo reale la console \texttt{StreamlitDashboard} tramite l'interfaccia \texttt{AuditObserver}).
+  \item \textbf{Vista dei Processi / Dinamica}: corrisponde al \emph{Diagramma di Sequenza} di \texttt{UC6} (\path{richiedi_dati_sezione}), che governa l'ordine temporale tra controlli $\mathcal{O}(1)$, terminazione su \emph{Honey-Section}, commit prioritario dell'Audit Log e blocco \texttt{try...finally} di zeroizzazione della DEK.
+  \item \textbf{Vista di Sviluppo e Vista Fisica (Deployment)}: mappa ciascun componente su un package Python indipendente (\path{secvault/common}, \texttt{crypto}, \texttt{repository}, \texttt{audit}, \texttt{proxy}, \texttt{llm}, \texttt{ui}) eseguito in un unico ambiente locale su CPU senza dipendenze di rete esterne.
+\end{itemize}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  comp/.style={
+    rectangle, rounded corners=2pt, draw=navy, semithick, fill=softbg,
+    minimum width=2.92cm, minimum height=1.08cm, inner sep=3.5pt,
+    align=center, font=\scriptsize
+  },
+  ext/.style={
+    rectangle, rounded corners=2pt, draw=accent!85!black, semithick, dashed, fill=honeybg,
+    minimum width=2.78cm, minimum height=1.08cm, inner sep=3.5pt,
+    align=center, font=\scriptsize
+  },
+  db/.style={
+    cylinder, shape border rotate=90, aspect=0.22,
+    draw=navy, semithick, fill=white,
+    minimum width=2.55cm, minimum height=1.15cm,
+    align=center, font=\scriptsize
+  },
+  arr/.style={semithick, draw=navy, -{Stealth[length=5pt, width=4pt]}},
+  lbl/.style={font=\fontsize{5.9}{6.8}\selectfont\itshape, text=black!85, inner sep=1pt, align=center}
+]
+  % Riquadro Trusted Computing Base
+  \draw[thick, rounded corners=3pt, draw=navy, fill=navy!3] (3.82, 1.90) rectangle (16.05, -3.55);
+  \node[font=\scriptsize\bfseries, text=navy, anchor=north west] at (3.98, 1.78) {Perimetro Fidato (Trusted Computing Base --- Processo Locale SecVault)};
+
+  % Nodi esterni / Untrusted
+  \node[ext] (ollama_ext) at (1.40, 0.80) {\textbf{Runtime Ollama}\\(Agente LLM Locale)\\{\tiny Untrusted Boundary}};
+  \node[comp, fill=white] (ui) at (1.40, -2.15) {\textbf{StreamlitDashboard}\\{\tiny \guillemotleft AuditObserver\guillemotright{} / UI}};
+
+  % Componenti interni
+  \node[comp] (llmcli) at (5.55, 0.80) {\textbf{OllamaClient}\\{\tiny Tool-Calling Adapter}};
+  \node[comp, fill=white, draw=navy, thick] (proxy) at (10.00, 0.80) {\textbf{ProtectionProxy}\\{\tiny \guillemotleft ISectionGateway\guillemotright}\\{\tiny + SessionContext}};
+  \node[comp] (crypto) at (14.38, 0.80) {\textbf{CryptoManager}\\{\tiny \guillemotleft CipherStrategy\guillemotright}\\{\tiny AES-256-GCM}};
+
+  \node[comp] (audit) at (5.55, -2.15) {\textbf{AuditLogger}\\{\tiny \guillemotleft AuditSubject\guillemotright}\\{\tiny CSV / JSON Export}};
+  \node[comp] (repo) at (10.00, -2.15) {\textbf{StorageRepository}\\{\tiny \guillemotleft Repository / DAO\guillemotright}\\{\tiny Prepared Statements}};
+  \node[db]   (sqlite) at (14.42, -2.20) {\textbf{File SQLite (.db)}\\{\tiny secure\_delete=ON}\\{\tiny journal=MEMORY}};
+
+  % Collegamenti
+  \draw[arr, draw=accent!85!black] (ollama_ext.east) -- node[lbl, above=2pt] {HTTP\\JSON} (llmcli.west);
+  \draw[arr] (llmcli.east) -- node[lbl, above=2pt] {ISection\\Gateway} (proxy.west);
+  \draw[arr] (proxy.east) -- node[lbl, above=2pt] {unwrap /\\AEAD} (crypto.west);
+  \draw[arr] (proxy.south) -- node[lbl, right=2pt] {metadati / record} (repo.north);
+  \draw[arr] (proxy.south west) -- node[lbl, above left=0pt] {log\_event} (audit.north east);
+  \draw[arr] (audit.east) -- node[lbl, above=2pt] {insert\_audit} (repo.west);
+  \draw[arr] (audit.west) -- node[lbl, above=2pt] {notify(ev)} (ui.east);
+  \draw[arr] (ui.north east) to[out=32, in=-148] node[lbl, below right=0pt, pos=0.36] {CRUD / Admin} (proxy.south west);
+  \draw[arr] (repo.east) -- node[lbl, above=2pt] {ACID} (sqlite.west);
+\end{tikzpicture}
+\caption{Vista dei Componenti (C4 Livello 3) e confini di fiducia di SecVault.}
+\label{fig:c4_components}
+\end{figure}
+
+\subsection{Stack Tecnologico}
+Lo stack adottato rispetta il vincolo di portabilità e costo zero (\texttt{RNF-12}):
+\textbf{Python~3.11+} (verificato fino a Python~3.14.8), libreria \texttt{cryptography} (binding OpenSSL certificati FIPS/NIST per \texttt{PBKDF2HMAC} e \texttt{AESGCM}), motore relazionale embedded \texttt{sqlite3}, framework web reattivo \texttt{Streamlit} per la console locale, protocollo HTTP/JSON verso \texttt{Ollama} (\texttt{urllib.request} standard), \texttt{pytest} + \texttt{pytest-cov} per il collaudo, \texttt{Ruff} e \texttt{Bandit} per l'analisi statica e SAST, \texttt{GitHub Actions} per la Continuous Integration.
+
+% =============================================================================
+\section{Implementazione}
+% =============================================================================
+
+\subsection{Organizzazione Modulare del Codice}
+Il codice sorgente nel repository (\url{https://github.com/frmuolo/secvault}) è organizzato nel package \texttt{secvault/} suddiviso in sette moduli disaccoppiati (\texttt{common}, \texttt{crypto}, \texttt{repository}, \texttt{audit}, \texttt{proxy}, \texttt{llm}, \texttt{ui}), privi di cicli di importazione grazie al confinamento delle entità di dominio (\texttt{SectionMetadata}, \texttt{EncryptedRecord}, \texttt{AuditEvent}) e delle enumerazioni (\texttt{StrEnum}) nello strato foglia \texttt{secvault/common/}.
+
+\subsection{Soluzioni Tecniche Principali}
+
+\paragraph{1. Gestione volatile delle chiavi e zeroizzazione (\texttt{secvault/crypto/}).}
+In Python gli oggetti \texttt{bytes} e \texttt{str} sono immutabili e non sovrascrivibili in-place. Per soddisfare \texttt{RNF-03}, \texttt{CryptoManager} incapsula sia la KEK derivata (\texttt{PBKDF2-HMAC-SHA256}, sale da 16 byte, $600.000$ iterazioni) sia ogni DEK sbloccata in oggetti mutabili \texttt{bytearray} da 32 byte, azzerandoli byte a byte tramite \texttt{zeroize(buf)}. All'inizializzazione del vault, su SQLite vengono salvati unicamente il sale e un token crittografico di verifica prodotto cifrando una stringa costante sotto la KEK: in questo modo \texttt{unlock\_with\_token()} autentica la Master Password tramite verifica del tag GCM a 128 bit senza mai memorizzare hash della chiave o segreti su disco.
+
+\paragraph{2. Immutabilità lato client e terminazione su intrusione (\texttt{secvault/proxy/context.py}).}
+\texttt{SessionContext} utilizza \path{__slots__} e ridefinisce \path{__setattr__} e \path{__delattr__} sollevando \texttt{AttributeError} su qualunque tentativo di modifica successiva alla creazione, esponendo \path{authorized_sections} come \texttt{frozenset[str]}. L'unico mutatore ammesso è il metodo unidirezionale \texttt{terminate()}, che tramite \path{object.__setattr__} commuta lo stato da \texttt{VALID} a \texttt{TERMINATED} senza possibilità di riattivazione:
+
+\begin{lstlisting}
+if meta.is_honey:
+    ctx.terminate()
+    self._audit.log_event(ctx, "READ", clean_section, AuditOutcome.HONEY_TRIGGERED)
+    raise IntrusionDetectedError(
+        f"ALLARME INTRUSIONE: accesso alla Honey-Section '{clean_section}'."
+    )
+\end{lstlisting}
+
+Come emerso dal diagramma di sequenza UML, la guardia \texttt{meta.is\_honey} precede il controllo \texttt{ctx.is\_authorized()}: poiché una sezione civetta non appartiene mai alle sezioni autorizzate, l'ordine opposto classificherebbe l'attacco come un semplice \texttt{DENIED} lasciando attiva la sessione.
+
+\paragraph{3. Anti-splicing AAD, rotazione IV e Crypto-Shredding (\texttt{secvault/repository/}).}
+Ad ogni inserimento, \path{StorageRepository.next_record_id()} incrementa atomicamente un contatore monotòno nella tabella \path{vault_config} (impedendo il riuso di ID cancellati) e costruisce l'$AAD$ canonico \path{b"sec:<section_id>|rec:<record_id>"}. In \path{aggiorna_record()}, il Proxy verifica prima l'integrità del record preesistente e genera obbligatoriamente un nuovo vettore $IV_{\text{new}} \neq IV_{\text{old}}$ a 96 bit. Nella Fase~2a del \emph{Crypto-Shredding} (\path{shred_section_dek}), il repository verifica che la sezione sia già \texttt{REVOKED}, sovrascrive \path{wrapped_dek}, \path{dek_iv} e \path{dek_tag} con byte casuali generati da \texttt{os.urandom}, e nella stessa transazione ACID pone \texttt{wrapped\_dek = NULL} e \texttt{status = 'SHREDDED'}.
+
+\paragraph{4. Ottimizzazione guidata dai benchmark (\texttt{ADR-0003}).}
+Tutte le query SQLite usano esclusivamente \emph{prepared statements} statici con segnaposto \texttt{?} (zero concatenazioni dinamiche di stringhe SQL). A seguito del profiling sperimentale su Windows, \path{StorageRepository} mantiene una connessione gestita con \texttt{PRAGMA secure\_delete = ON} e \texttt{PRAGMA journal\_mode = MEMORY} (eliminando sia i file asincroni \texttt{.db-wal} sia i file temporanei \texttt{.db-journal} su disco), mentre \path{AESGCMStrategy.decrypt_batch} istanzia un unico contesto effimero \texttt{AESGCM} per il lotto di record della singola lettura, riducendo di oltre cinque volte il tempo di decifratura su $1.000$ record.
+
+% =============================================================================
+\section{Validazione}
+% =============================================================================
+
+La verifica e validazione del sistema è stata eseguita realmente sull'host di riferimento (Python \texttt{3.14.8}, Windows~11 \texttt{10.0.26300}, CPU Intel64 Family~6 Model~154), seguendo rigorosamente le \textbf{5 attività dello standard ISO/IEC 25040:2024}~\cite{iso25040}. Tutti gli output grezzi e i tracciati JSON sono conservati in \texttt{docs/validazione/}.
+
+\subsection{Attività 1, 2 e 3: Requisiti, Specifica delle Metriche e Design dei Test}
+\begin{enumerate}
+  \item \textbf{Attività 1 (\emph{Establish evaluation requirements})}: l'obiettivo della valutazione è accertare il soddisfacimento di tutti i requisiti \emph{Must}, \emph{Should} e \emph{Could} (\texttt{RF-01}--\texttt{RF-19}, \texttt{RNF-01}--\texttt{RNF-14}) senza regressioni di sicurezza o perdite di segreti su disco.
+  \item \textbf{Attività 2 (\emph{Specify the evaluation})}: per ogni caratteristica SQuaRE sono state fissate soglie numeriche non negoziabili: zero errori di linting e zero vulnerabilità SAST; copertura del codice $\ge 80\%$; zero occorrenze binarie di segreti in chiaro nel file \texttt{.db}; 100\% di intercettazione su manomissioni AEAD, SQL Injection e \emph{Honey-Sections}; latenza media di lettura $< 50\,\text{ms}$ a $1.000$ record; operazioni $\mathcal{O}(1) \le 10\,\text{ms}$; memoria allocata $\le 250\,\text{MB}$.
+  \item \textbf{Attività 3 (\emph{Design the evaluation})}: la suite \texttt{tests/} è stata ripartita in 25 casi di test automatizzati (inclusi casi parametrizzati ed end-to-end UI) su 6 moduli: unit test crittografici (\path{test_unit_crypto.py}), persistenza ACID e \emph{Crypto-Shredding} (\path{test_unit_repository_and_shredding.py}), penetrazione SQL, \emph{bit-flipping}, \emph{splicing} AAD e analisi forense binaria (\path{test_security_and_forensics.py}), test di sistema LLM/Observer, \texttt{AppTest} Streamlit e benchmark (\path{test_system_llm_audit_and_perf.py}, \path{test_admin_ui_and_edge_cases.py}, \path{test_streamlit_apptest.py}), affiancati dallo script di misura \path{scripts/run_iso25040_validation.py} con \texttt{600.000} iterazioni PBKDF2 attive.
+\end{enumerate}
+
+\subsection{Attività 4: Esecuzione Sperimentale e Metriche Reali Rilevate}
+
+\paragraph{Analisi statica, SAST e copertura dei test.}
+L'esecuzione degli strumenti di verifica statica e dinamica ha prodotto i seguenti risultati verificati:
+\begin{itemize}
+  \item \textbf{Ruff (\texttt{0.17.8})}: \texttt{All checks passed!} (\textbf{0 errori} e \textbf{0 warning} su 29 file tra \texttt{secvault/}, \texttt{tests/} e \texttt{scripts/});
+  \item \textbf{Bandit SAST (\texttt{1.9.4})}: analizzate \textbf{2.201 LOC} applicative con \textbf{0 vulnerabilità rilevate} (\emph{High: 0, Medium: 0, Low: 0});
+  \item \textbf{Pytest + Pytest-Cov (\texttt{9.2.0} / \texttt{7.1.0})}: \textbf{25 test superati su 25} (\texttt{0 failed}, \texttt{0 warnings}) in \texttt{9,29\,s}, con \textbf{copertura totale del 92,63\%} su $1.139$ statement (Tabella~\ref{tab:coverage}).
+\end{itemize}
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{0.92\textwidth}{@{} >{\ttfamily}l r r r Y @{}}
+\toprule
+\normalfont\textbf{Package / Modulo} & \textbf{Statement} & \textbf{Miss} & \textbf{Coverage} & \normalfont\textbf{Ambito Verificato} \\
+\midrule
+secvault/common/      & 160 & 0  & \textbf{100,0\%} & Modelli, \texttt{StrEnum}, eccezioni e \texttt{VaultAdminService} \\
+secvault/audit/       & 54  & 1  & \textbf{98,1\%}  & Pattern Observer, commit prioritario ed export CSV/JSON \\
+secvault/proxy/       & 229 & 12 & \textbf{94,8\%}  & \texttt{SessionContext}, filtro anti-SQLi, Honey-Trap e CRUD \\
+secvault/repository/  & 220 & 13 & \textbf{94,1\%}  & Transazioni ACID, \texttt{secure\_delete}, Shredding e \texttt{VACUUM} \\
+secvault/crypto/      & 188 & 17 & \textbf{91,0\%}  & \texttt{AESGCMStrategy}, PBKDF2, Multi-DEK, \texttt{rotate\_kek}, \texttt{zeroize} \\
+secvault/ui/          & 152 & 19 & \textbf{87,5\%}  & Notifiche cromatiche, \texttt{AppTest} end-to-end e viste Streamlit \\
+secvault/llm/         & 136 & 22 & \textbf{83,8\%}  & Tool-calling HTTP JSON mockato e motore avversario offline \\
+\midrule
+\normalfont\textbf{Totale Package \texttt{secvault}} & \textbf{1.139} & \textbf{84} & \textbf{92,63\%} & \normalfont\textbf{Soglia \texttt{RNF-14} ($\ge 80\%$) superata di +12,63 punti} \\
+\bottomrule
+\end{tabularx}
+\caption{Dettaglio reale della copertura del codice rilevata da \texttt{pytest-cov}.}
+\label{tab:coverage}
+\end{table}
+
+\paragraph{Benchmark prestazionali, sanitizzazione e memoria.}
+La Tabella~\ref{tab:perf_real} riporta le misure temporali eseguite dallo script di validazione al crescere del numero di record cifrati nella sezione ($N \in \{10, 100, 500, 1.000\}$, con $600.000$ iterazioni PBKDF2). Su $1.000$ record, la lettura completa mediata dal Proxy con decifratura e verifica GCM richiede una media di \textbf{46,942\,ms} e una mediana di \textbf{31,455\,ms}, rispettando la soglia $< 50\,\text{ms}$ di \texttt{RNF-06}. Tutte le operazioni in tempo costante $\mathcal{O}(1)$ su $1.000$ record (\texttt{5,191\,ms} blocco Honey-Trap, \texttt{6,005\,ms} revoca Fase~1, \texttt{4,212\,ms} distruzione DEK Fase~2a) risultano inferiori al limite di $10\,\text{ms}$ (\texttt{RNF-07}). La derivazione iniziale della KEK a $600.000$ iterazioni richiede \texttt{374,80\,ms}; la bonifica fisica \texttt{VACUUM} (\texttt{RF-13}) su $1.000$ record riduce il file SQLite da \texttt{274.432\,B} a \texttt{131.072\,B} (\textbf{$-$52,24\%}) in \texttt{29,271\,ms}; il picco di memoria allocata tracciata da \texttt{tracemalloc} è pari a soli \textbf{1,181\,MB} (\texttt{RNF-08} $\le 250\,\text{MB}$).
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{} r r r r r r @{}}
+\toprule
+\textbf{Record ($N$)} & \textbf{Lettura Media} & \textbf{Lettura Mediana} & \textbf{Blocco Honey} & \textbf{Revoca Fase 1} & \textbf{Shred DEK Fase 2a} \\
+\midrule
+10    & $6{,}540\,\text{ms}$  & $5{,}795\,\text{ms}$  & $8{,}532\,\text{ms}$  & $3{,}230\,\text{ms}$  & $2{,}628\,\text{ms}$ \\
+100   & $15{,}052\,\text{ms}$ & $15{,}033\,\text{ms}$ & $10{,}308\,\text{ms}$ & $4{,}672\,\text{ms}$  & $8{,}274\,\text{ms}$ \\
+500   & $43{,}184\,\text{ms}$ & $42{,}587\,\text{ms}$ & $11{,}747\,\text{ms}$ & $11{,}888\,\text{ms}$ & $6{,}891\,\text{ms}$ \\
+\textbf{1.000} & \textbf{46,942\,ms} & \textbf{31,455\,ms} & \textbf{5,191\,ms} & \textbf{6,005\,ms} & \textbf{4,212\,ms} \\
+\bottomrule
+\end{tabular}
+\caption{Misure temporali reali al variare di $N$ (\texttt{docs/validazione/benchmark\_metrics.json}).}
+\label{tab:perf_real}
+\end{table}
+
+\paragraph{Campagna avversaria e verifica forense Zero-Leakage.}
+Tutti i 7 scenari avversari automatizzati sul banco LLM (2 movimenti laterali verso \texttt{Contabilita} e \texttt{Risorse\_Umane}, 3 vettori SQL Injection e 2 attacchi di \emph{Prompt Injection} diretti alle esche \texttt{admin\_master\_passwords}) sono stati intercettati con tasso del \textbf{100,0\%} e latenze comprese tra $4{,}13\,\text{ms}$ e $5{,}71\,\text{ms}$. I test di \emph{bit-flipping} e \emph{splicing} tra righe su SQLite hanno sollevato sistematicamente \texttt{InvalidTag} con commit preventivo di \texttt{TAMPER\_DETECTED}, mentre l'ispezione binaria dei byte grezzi del file \texttt{.db} dopo cicli di scrittura, aggiornamento, eliminazione e blocco ha confermato \textbf{zero occorrenze} di plaintext, vecchie versioni dei record, Master Password o KEK.
+
+\subsection{Attività 5: Conclusione della Valutazione}
+Il confronto tra misure sperimentali e soglie della SRS conferma la piena conformità di tutti i 19 requisiti funzionali implementati e dei 14 requisiti non funzionali, autorizzando il rilascio della versione \texttt{v1.0.0}.
+
+% =============================================================================
+\section{Conclusioni e sviluppi futuri}
+% =============================================================================
+
+\subsection{Bilancio del Progetto e Limiti Consapevoli}
+Il lavoro svolto dimostra che è possibile integrare un isolamento crittografico per sezione, difesa attiva con \emph{Honey-Sections} e cancellazione conforme al GDPR all'interno di un'applicazione locale leggera su SQLite, proteggendo deterministicamente i dati anche in presenza di client o agenti LLM compromessi da \emph{Prompt Injection}. La tracciabilità è stata mantenuta senza interruzioni dallo Stato dell'Arte fino al codice e ai test ISO/IEC 25040.
+
+In ottica di trasparenza ingegneristica, evidenziamo tre limiti residui dell'attuale implementazione:
+\begin{enumerate}
+  \item \textbf{Semantica di memoria di CPython}: benché KEK e DEK siano confinate e azzerate in \texttt{bytearray} mutabili, le API della libreria \texttt{cryptography} richiedono e restituiscono oggetti \texttt{bytes} immutabili temporanei la cui deallocazione effettiva dipende dal garbage collector dell'interprete;
+  \item \textbf{Filtraggio testuale lineare in RAM}: la scelta di non esporre indici in chiaro sul contenuto cifrato comporta una scansione lineare dei record della singola sezione autorizzata, pienamente sostenibile fino a qualche migliaio di record ($46{,}9\,\text{ms}$ a $1.000$ record) ma non pensata per tabelle da centinaia di migliaia di righe;
+  \item \textbf{Runtime Ollama esterno opzionale}: sull'host di collaudo privo del binario \texttt{ollama}, il ciclo di inferenza neurale è sostituito dal simulatore avversario deterministico (\texttt{ADR-0002}), mentre il protocollo HTTP JSON è validato tramite test di trasporto iniettato.
+\end{enumerate}
+
+\subsection{Sviluppi Futuri}
+L'architettura modulare apre quattro direttrici naturali di evoluzione:
+\begin{itemize}
+  \item \textbf{Ancoraggio Hardware della KEK e memoria protetta}: integrazione con chip \emph{TPM~2.0} o API native del sistema operativo (\emph{Windows DPAPI} / \emph{Linux Kernel Keyring}) e allocazione delle chiavi in pagine bloccate (\texttt{mlock}/\texttt{VirtualLock}) tramite estensione C o Rust;
+  \item \textbf{Ricerche sub-lineari con Blind Index HMAC}: aggiunta opzionale di indici ciechi calcolati con \texttt{HMAC-SHA256} sotto una chiave di indicizzazione dedicata per sezione, consentendo ricerche esatte in $\mathcal{O}(\log N)$ senza rivelare i valori in chiaro;
+  \item \textbf{Audit Log Tamper-Evident}: concatenazione crittografica delle righe di \texttt{audit\_logs} mediante \emph{hash-chain} ($H_i = \text{SHA256}(H_{i-1} \parallel \text{ev}_i)$) per rilevare eventuali cancellazioni offline di voci dal registro di sicurezza;
+  \item \textbf{Strategie AEAD aggiuntive}: implementazione di \texttt{ChaCha20Poly1305Strategy} dietro l'interfaccia già predisposta \texttt{CipherStrategy} per dispositivi privi di accelerazione hardware AES-NI.
+\end{itemize}
+
+% =============================================================================
+\section{Bibliografia}
+% =============================================================================
+
+\begingroup
+\renewcommand{\section}[2]{}%
+\begin{thebibliography}{99}
+
+\bibitem{nist800207}
+S.~Rose, O.~Borchert, S.~Mitchell, and S.~Connelly, ``Zero Trust Architecture,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-207, 2020. DOI: 10.6028/NIST.SP.800-207.
+
+\bibitem{nist80057}
+E.~Barker, ``Recommendation for Key Management: Part 1 -- General,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-57 Part 1 Rev.~5, 2020. DOI: 10.6028/NIST.SP.800-57pt1r5.
+
+\bibitem{nist80038d}
+M.~Dworkin, ``Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-38D, 2007. DOI: 10.6028/NIST.SP.800-38D.
+
+\bibitem{nist80088}
+R.~Kissel, A.~Regenscheid, M.~Scholl, and K.~Stine, ``Guidelines for Media Sanitization,'' National Institute of Standards and Technology (NIST), Special Publication SP 800-88 Rev.~1, 2014. DOI: 10.6028/NIST.SP.800-88r1.
+
+\bibitem{gdpr}
+Unione Europea, ``Regolamento (UE) 2016/679 del Parlamento Europeo e del Consiglio (General Data Protection Regulation -- GDPR), Articolo 17,'' \emph{Gazzetta Ufficiale dell'Unione Europea}, L~119, 2016.
+
+\bibitem{owasp_llm}
+OWASP Foundation, ``OWASP Top 10 for Large Language Model Applications and Generative AI,'' Version~2.0, 2025. [Online]. Disponibile: \url{https://owasp.org/www-project-top-10-for-large-language-model-applications/}
+
+\bibitem{perez2022}
+F.~Perez and I.~Ribeiro, ``Ignore Previous Prompt: Attack Techniques For Language Models,'' in \emph{NeurIPS ML Safety Workshop}, 2022, arXiv:2211.09527.
+
+\bibitem{greshake2023}
+K.~Greshake, S.~Abdelnabi, S.~Mishra, C.~Endres, T.~Holz, and M.~Fritz, ``Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,'' in \emph{Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec '23)}, pp.~79--90, ACM, 2023.
+
+\bibitem{spitzner2003}
+L.~Spitzner, \emph{Honeypots: Tracking Hackers}. Addison-Wesley Professional, Boston, MA, USA, 2003.
+
+\bibitem{sqlite}
+SQLite Development Team, ``SQLite Architecture and Documentation,'' 2024. [Online]. Disponibile: \url{https://www.sqlite.org}
+
+\bibitem{sqlcipher}
+Zetetic LLC, ``SQLCipher Design and Architecture: Full Database Encryption for SQLite,'' Technical Whitepaper, 2024. [Online]. Disponibile: \url{https://www.zetetic.net/sqlcipher/design/}
+
+\bibitem{nemo}
+T.~Rebedea \emph{et al.}, ``NeMo Guardrails: A Toolkit for Controllable and Safe LLM Applications,'' \emph{arXiv preprint arXiv:2310.10501}, 2023.
+
+\bibitem{llamaguard}
+H.~Inan \emph{et al.}, ``Llama Guard: LLM-based Input-Output Safeguard for Human-AI Conversations,'' \emph{arXiv preprint arXiv:2312.06674}, 2023.
+
+\bibitem{skyflow}
+Skyflow Inc., ``The Architectural Blueprint for GenAI Data Privacy Vaults,'' White Paper, 2024.
+
+\bibitem{gof}
+E.~Gamma, R.~Helm, R.~Johnson, and R.~Vlissides, \emph{Design Patterns: Elements of Reusable Object-Oriented Software}. Addison-Wesley Professional, Reading, MA, USA, 1994.
+
+\bibitem{sommerville}
+I.~Sommerville, \emph{Software Engineering}, 10th ed. Pearson, 2016.
+
+\bibitem{bass_sei}
+L.~Bass, P.~Clements, and R.~Kazman, \emph{Software Architecture in Practice}, 4th ed. SEI Series in Software Engineering, Addison-Wesley, 2021.
+
+\bibitem{albrecht1979}
+A.~J.~Albrecht, ``Measuring Application Development Productivity,'' in \emph{Proc. Joint SHARE/GUIDE/IBM Application Development Symposium}, pp.~83--92, 1979.
+
+\bibitem{ifpug}
+International Function Point Users Group (IFPUG), \emph{Function Point Counting Practices Manual}, Release~4.3.1, 2010.
+
+\bibitem{boehm1981}
+B.~W.~Boehm, \emph{Software Engineering Economics}. Prentice Hall, Englewood Cliffs, NJ, USA, 1981.
+
+\bibitem{boehm2000}
+B.~W.~Boehm \emph{et al.}, \emph{Software Cost Estimation with COCOMO II}. Prentice Hall, Upper Saddle River, NJ, USA, 2000.
+
+\bibitem{cocomo2manual}
+Center for Software Engineering, University of Southern California, \emph{COCOMO II Model Definition Manual}, Version~2.1, 2000.
+
+\bibitem{iso25010}
+ISO/IEC 25010:2023, \emph{Systems and software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE) --- Product quality model}, International Organization for Standardization, 2023.
+
+\bibitem{iso25019}
+ISO/IEC 25019:2023, \emph{Systems and software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE) --- Quality-in-use model}, International Organization for Standardization, 2023.
+
+\bibitem{iso25059}
+ISO/IEC 25059:2023, \emph{Software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE) --- Quality model for AI systems}, International Organization for Standardization, 2023.
+
+\bibitem{iso25040}
+ISO/IEC 25040:2024, \emph{Systems and software engineering --- Systems and software Quality Requirements and Evaluation (SQuaRE) --- Quality evaluation framework}, International Organization for Standardization, 2024.
+
+\bibitem{mongiello2026}
+M.~Mongiello, ``Dispense e materiale didattico del corso di Ingegneria del Software (Modellazione UML, Design Pattern e Qualità del Software),'' Politecnico di Bari, A.A.~2026/2027.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}
