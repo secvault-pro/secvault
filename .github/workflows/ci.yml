@@ -1,0 +1,39 @@
+name: SecVault CI
+
+on:
+  push:
+    branches: [main, dev, "feat/**", "fix/**", "test/**", "docs/**"]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  lint-security-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Static analysis and style check (Ruff)
+        run: ruff check secvault tests scripts
+
+      - name: Static Application Security Testing (Bandit)
+        run: bandit -r secvault -ll -ii
+
+      - name: Execute pytest suite with coverage gate (>= 80%, RNF-14)
+        run: pytest --cov=secvault --cov-report=term-missing --cov-fail-under=80
