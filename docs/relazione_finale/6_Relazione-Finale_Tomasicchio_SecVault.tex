@@ -89,7 +89,7 @@
 \rule{\linewidth}{0.8pt}\\[1.8cm]
 
 {\large \textbf{Ignazio Tomasicchio} {\normalsize (Portavoce)} \qquad \textbf{Francesco Muolo}}\\[0.9em]
-{\small Repository Git: \url{https://github.com/frmuolo/secvault}}\\[0.4em]
+{\small Repository Git: \url{https://github.com/secvault-pro/secvault}}\\[0.4em]
 {\small Release: \texttt{v1.0.0}}\\[2.2cm]
 
 \begin{minipage}{0.92\textwidth}
@@ -118,7 +118,7 @@ Nelle applicazioni desktop e nei servizi eseguiti su singola postazione, la prot
 La criticità di tale modello ``tutto o niente'' è diventata evidente con l'adozione di modelli linguistici eseguiti in locale (\emph{Large Language Models}, es.\ tramite runtime \emph{Ollama}) in ambiti soggetti a vincoli di riservatezza (studi medici, uffici legali e contabili). Per evitare l'invio di dati a servizi cloud esterni, questi sistemi collegano il modello locale agli archivi interni mediante meccanismi di \emph{Function Calling}. Poiché un modello generativo non separa in modo deterministico le istruzioni di sistema dai dati testuali elaborati, un input malevolo (\emph{Prompt Injection}, classificata come rischio primario \texttt{LLM01} da OWASP~\cite{owasp_llm}) può indurre l'agente a invocare strumenti di lettura su tabelle estranee al compito corrente o a iniettare comandi SQL arbitrari.
 
 \subsection{Obiettivi del Progetto SecVault}
-Il progetto \textbf{SecVault} (disponibile nel repository Git \url{https://github.com/frmuolo/secvault}) risponde a questo scenario spostando la difesa dai filtri linguistici probabilistici a vincoli architetturali e crittografici deterministici sul piano dati:
+Il progetto \textbf{SecVault} (disponibile nel repository Git \url{https://github.com/secvault-pro/secvault}) risponde a questo scenario spostando la difesa dai filtri linguistici probabilistici a vincoli architetturali e crittografici deterministici sul piano dati:
 \begin{enumerate}
   \item \textbf{Compartimentazione crittografica Multi-DEK}: suddivisione logica del database SQLite in sezioni indipendenti, ciascuna cifrata con una propria \emph{Data Encryption Key} (DEK) a 256 bit incapsulata sotto una \emph{Key Encryption Key} (KEK) mantenuta solo in RAM;
   \item \textbf{Mediazione Zero-Trust senza SQL libero}: interposizione obbligatoria di un \emph{Protection Proxy} tipizzato che verifica un contesto di sessione immutabile lato client (\texttt{SessionContext}) prima di sbloccare on-demand la sola chiave necessaria;
@@ -221,7 +221,7 @@ Piano di progetto Bottom-up WBS + riserva 15\% & $2{,}55\,\text{KSLOC}$ / $2{,}1
 \end{table}
 
 \subsection{Gestione della Configurazione Git, Sicurezza del Repository e CI}
-Lo sviluppo ha seguito un protocollo Git strutturato su repository remoto dedicato (\url{https://github.com/frmuolo/secvault}):
+Lo sviluppo ha seguito un protocollo Git strutturato su repository remoto dedicato (\url{https://github.com/secvault-pro/secvault}):
 \begin{itemize}
   \item \textbf{Branching e commit atomici}: nessun commit applicativo diretto su \texttt{main}; uso esclusivo di branch tematici (\path{docs/phase1-baseline}, \path{feat/crypto-and-storage}, \path{feat/proxy-and-audit}, \path{feat/llm-ui-and-ci}, \path{test/iso25040-validation}, \path{docs/final-deliverables}) integrati tramite merge \texttt{--no-ff} solo a test e linter verdi, fino al tag annotato SemVer \texttt{v1.0.0}.
   \item \textbf{Igiene dei segreti}: file \texttt{.gitignore} restrittivo (esclusione di \texttt{.env}, chiavi, database \texttt{*.db}, journal, cache e ambienti virtuali), assenza totale di password hardcoded negli script dimostrativi (acquisizione tramite \texttt{getpass} o variabili effimere) e ispezione \texttt{git diff --staged} prima di ogni commit.
@@ -386,7 +386,7 @@ Lo stack adottato rispetta il vincolo di portabilità e costo zero (\texttt{RNF-
 % =============================================================================
 
 \subsection{Organizzazione Modulare del Codice}
-Il codice sorgente nel repository (\url{https://github.com/frmuolo/secvault}) è organizzato nel package \texttt{secvault/} suddiviso in sette moduli disaccoppiati (\texttt{common}, \texttt{crypto}, \texttt{repository}, \texttt{audit}, \texttt{proxy}, \texttt{llm}, \texttt{ui}), privi di cicli di importazione grazie al confinamento delle entità di dominio (\texttt{SectionMetadata}, \texttt{EncryptedRecord}, \texttt{AuditEvent}) e delle enumerazioni (\texttt{StrEnum}) nello strato foglia \texttt{secvault/common/}.
+Il codice sorgente nel repository (\url{https://github.com/secvault-pro/secvault}) è organizzato nel package \texttt{secvault/} suddiviso in sette moduli disaccoppiati (\texttt{common}, \texttt{crypto}, \texttt{repository}, \texttt{audit}, \texttt{proxy}, \texttt{llm}, \texttt{ui}), privi di cicli di importazione grazie al confinamento delle entità di dominio (\texttt{SectionMetadata}, \texttt{EncryptedRecord}, \texttt{AuditEvent}) e delle enumerazioni (\texttt{StrEnum}) nello strato foglia \texttt{secvault/common/}.
 
 \subsection{Soluzioni Tecniche Principali}
 

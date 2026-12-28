@@ -37,7 +37,7 @@ L'ispezione completa della directory di progetto `C:\Users\Msi\.gemini\antigravi
 ## 2. Stato Reale del Repository Git, Codice e Ambiente Host
 
 ### 2.1 Stato Git
-- **Repository locale:** inizializzato su branch base `main` collegato al remote `origin` (`https://github.com/frmuolo/secvault.git`, visibilità `Private` su richiesta del gruppo; da rendere accessibile ai docenti o pubblica alla consegna).
+- **Repository locale:** inizializzato su branch base `main` collegato al remote `origin` (`https://github.com/secvault-pro/secvault.git`, visibilità `Private` su richiesta del gruppo; da rendere accessibile ai docenti o pubblica alla consegna).
 - **Configurazione Git globale rilevata sull'host:** `user.name = Francesco Muolo`, `user.email = fr.muolo@gmail.com`.
 - **GitHub CLI (`gh`):** non installato sull'host (come da protocollo, si utilizzano branch tematici `feat/...`, `test/...`, `docs/...` con commit atomici e merge `--no-ff` su `main` esclusivamente a test verdi).
 
@@ -77,7 +77,7 @@ Non emergono incoerenze gravi tra i quattro documenti ufficiali; si registrano q
 ### Fase 1 (Completata / Gate Verifica Dati)
 - [x] Audit completo del workspace, configurazione Git e verifica dei 4 deliverable pregressi.
 - [x] Creazione di `docs/contesto_progetto.md` e ADR iniziali (`docs/adr/0001-...`, `docs/adr/0002-...`).
-- [x] Ricezione e configurazione del repository remoto `https://github.com/frmuolo/secvault` su branch base `main`, `.gitignore`, `LICENSE`, `README.md` e commit atomico iniziale.
+- [x] Ricezione e configurazione del repository remoto `https://github.com/secvault-pro/secvault` su branch base `main`, `.gitignore`, `LICENSE`, `README.md` e commit atomico iniziale.
 
 ### Fase 2 — Implementazione Incrementale, CI e Validazione ISO/IEC 25040:2024
 1. **Branch `feat/crypto-and-storage` (Incremento 1):**
